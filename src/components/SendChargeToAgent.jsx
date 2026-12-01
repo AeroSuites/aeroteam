@@ -110,7 +110,7 @@ export default function SendChargeToAgent({ team, onClose }) {
       })
       if (res?.error === 'pas_un_agent')
         setError(
-          'This profile does not have the Agent role — change its role in Administration → Existing profiles.'
+          'This profile cannot receive a workload (Agent or Leader role required).'
         )
       else if (res?.error === 'agent_introuvable')
         setError('Agent profile not found (SQL migration executed?).')
@@ -149,7 +149,7 @@ export default function SendChargeToAgent({ team, onClose }) {
         setError('No existing charge for this agent/team: use "Send workload".')
       else if (res?.error === 'pas_un_agent')
         setError(
-          'This profile does not have the Agent role — change its role in Administration → Existing profiles.'
+          'This profile cannot receive a workload (Agent or Leader role required).'
         )
       else if (res?.error) setError('Failed to update.')
       else {
@@ -206,8 +206,8 @@ export default function SendChargeToAgent({ team, onClose }) {
           )}
           {agents && agents.length === 0 && (
             <p className="text-sm text-slate-500">
-              No agent profile. The administrator must create or validate profiles with the
-              "Agent" role.
+              No profile available. The administrator must create or validate the profiles
+              (Agent or Leader role).
             </p>
           )}
           {agents && agents.length > 0 && team.members.length === 0 && (
@@ -235,7 +235,7 @@ export default function SendChargeToAgent({ team, onClose }) {
                 >
                   <span className="font-medium">{member}</span>
                   <span className="text-xs text-slate-500">
-                    {agent ? `agent: ${agent.name}` : 'no matching agent profile'}
+                    {agent ? `profile: ${agent.name}` : 'no matching profile'}
                   </span>
                 </button>
               )

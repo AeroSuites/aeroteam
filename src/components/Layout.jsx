@@ -28,6 +28,7 @@ const navItems = [
     submenu: true,
     children: [
       { to: '/consignes', label: 'Instructions' },
+      { to: '/ma-charge', label: 'My workload' },
       { to: '/import-consignes', label: 'Import instructions', adminOnly: true },
     ],
   },

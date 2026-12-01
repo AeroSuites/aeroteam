@@ -670,7 +670,6 @@ export function AppProvider({ children }) {
       if (
         target &&
         updates?.mtxStatus &&
-        activeProfile?.type === 'agent' &&
         String(updates.mtxStatus) !== String(target.mtxStatus || '')
       ) {
         shareChargeStatus([
@@ -681,7 +680,7 @@ export function AppProvider({ children }) {
         ])
       }
     },
-    [charge, activeProfile, shareChargeStatus]
+    [charge, shareChargeStatus]
   )
 
   const updateChargeTasks = useCallback(
@@ -697,7 +696,7 @@ export function AppProvider({ children }) {
             }
           : prev
       )
-      if (updates?.mtxStatus && activeProfile?.type === 'agent') {
+      if (updates?.mtxStatus) {
         const entries = targets
           .filter((t) => String(t.mtxStatus || '') !== String(updates.mtxStatus))
           .map((t) => ({
@@ -707,7 +706,7 @@ export function AppProvider({ children }) {
         if (entries.length) shareChargeStatus(entries)
       }
     },
-    [charge, activeProfile, shareChargeStatus]
+    [charge, shareChargeStatus]
   )
 
   // Suivi (leader) : avancement des agents qui ont reçu une charge

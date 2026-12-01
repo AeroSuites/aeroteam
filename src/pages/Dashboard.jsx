@@ -662,7 +662,7 @@ export default function Dashboard() {
             title={agentsOpen ? 'Collapse this section' : 'Expand this section'}
           >
             <h2 className="text-xl font-semibold flex items-center gap-2">
-              <Users className="h-5 w-5 text-emerald-500" /> Agent progress
+              <Users className="h-5 w-5 text-emerald-500" /> Workload progress (agents &amp; leaders)
               <span className="text-sm font-normal text-slate-400">
                 ({agentsProgress.length})
               </span>
