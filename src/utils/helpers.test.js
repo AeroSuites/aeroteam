@@ -360,6 +360,7 @@ describe('dossier MPC (MPC-160 / MPC-143 / MPC-170)', () => {
       mtxStatus: 4,
       taskType: 5,
       workArea: 6,
+      taskCode: 7,
     }
     const rows = [
       ['1', 'MPC-160 CHECK FUSELAGE', 'TRFX900AAA', 'ACC_PNLS', 'ACTV', '', 'DOCKING'],
@@ -367,14 +368,20 @@ describe('dossier MPC (MPC-160 / MPC-143 / MPC-170)', () => {
       ['3', 'MPC-1600 task', 'TRFX900CCC', 'ACC_PNLS', 'ACTV', '', 'CABIN'],
       ['4', 'MPC CHECK A-->C1/ WASTE', 'TRFX900DDD', 'ACC_PNLS', 'ACTV', 'MPC', 'CAB WASTE'],
       ['5', 'MPC CHECK A-->C1/ BULK CARGO COMPT', 'TRFX900EEE', 'ACC_PNLS', 'ACTV', 'MPC', 'CAB WASTE'],
+      ['6', 'BULK CARGO CMPT', 'TRFX900FFF', 'ACC_PNLS', 'ACTV', '', 'CABIN', 'MPC-160'],
+      ['7', 'BULK CARGO CMPT', 'TRFX900GGG', 'ACC_PNLS', 'ACTV', 'JIC', 'CABIN', 'MPC-143'],
+      ['8', 'AUTRE LIGNE', 'TRFX900HHH', 'ACC_PNLS', 'ACTV', '', 'CABIN', 'MPC-1600'],
     ]
     const parsed = parseExcelRows(rows, columns)
-    expect(parsed.map((t) => t.seq)).toEqual(['1', '2', '4'])
+    expect(parsed.map((t) => t.seq)).toEqual(['1', '2', '4', '6', '7'])
     expect(parsed[0].taskType).toBe('MPC')
     expect(parsed[0].workArea).toBe('DOCKING')
     expect(parsed[1].taskType).toBe('JIC')
     expect(parsed[2].taskType).toBe('MPC')
     expect(parsed[2].workArea).toBe('CAB WASTE')
+    // Référence dans le Task_Code (pas dans le titre)
+    expect(parsed[3].taskType).toBe('MPC')
+    expect(parsed[4].taskType).toBe('JIC')
   })
 })
 

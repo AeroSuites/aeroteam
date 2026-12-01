@@ -494,11 +494,12 @@ export function filterRow(row, columns, options = {}) {
 
   // Filtre Skill (colonne F) — contournable pour l'intégration manuelle des
   // lignes sans skill après saisie du skill manquant, et toujours ignoré pour
-  // les lignes du dossier MPC (MPC-160 / MPC-143 / MPC-170).
+  // les lignes du dossier MPC (référence dans le titre OU le Task_Code).
   if (
     IMPORT_FILTERS.skills.enabled &&
     !options.skipSkillFilter &&
-    !isMpcDossierTitle(get('description'))
+    !isMpcDossierTitle(get('description')) &&
+    !isMpcDossierTitle(get('taskCode'))
   ) {
     const skill = get('skills')
     if (!IMPORT_FILTERS.skills.match(skill)) return false
@@ -584,8 +585,12 @@ export function parseExcelRows(rows, columns, options = {}) {
     }
 
     // Dossier MPC : bloc MPC par défaut si le fichier ne fournit pas de bloc
-    // (la sous-tâche Work_Area du fichier est conservée telle quelle).
-    if (isMpcDossierTitle(description) && !task.taskType) {
+    // (la sous-tâche Work_Area du fichier est conservée telle quelle). La
+    // référence peut être dans le titre ou dans le Task_Code.
+    if (
+      (isMpcDossierTitle(description) || isMpcDossierTitle(get('taskCode'))) &&
+      !task.taskType
+    ) {
       task.taskType = 'MPC'
       if (!task.category) task.category = 'MPC'
     }
