@@ -96,7 +96,7 @@ export default function ProfileSelector() {
       return
     }
     if (!managerId) {
-      setRegError('Select your manager from the list.')
+      setRegError('Select your administrator from the list.')
       return
     }
     if (!regCode || regCode.length < 8) {
@@ -218,7 +218,7 @@ export default function ProfileSelector() {
                 className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-white"
               >
                 <option value="">
-                  {managers === null ? 'Loading managers…' : '— Choose my manager —'}
+                  {managers === null ? 'Loading administrators…' : '— Choose my administrator —'}
                 </option>
                 {(managers || []).map((m) => (
                   <option key={m.id} value={m.id}>
@@ -228,8 +228,8 @@ export default function ProfileSelector() {
               </select>
               {managers && managers.length === 0 && (
                 <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
-                  No manager available at the moment. Contact your manager before
-                  creating an account.
+                  No administrator available at the moment. Contact an administrator
+                  before creating an account.
                 </p>
               )}
               <input
@@ -249,7 +249,7 @@ export default function ProfileSelector() {
               />
               {regOk && (
                 <p className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
-                  Request sent! Your manager must validate your account — you will be able to
+                  Request sent! An administrator must validate your account — you will be able to
                   sign in once validated.
                 </p>
               )}
