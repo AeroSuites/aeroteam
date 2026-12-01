@@ -224,6 +224,18 @@ export async function agentShareChargeStatus(agentCode, entries) {
   return data
 }
 
+// Met à jour la charge existante d'un agent (ajoute/retire des lignes en
+// conservant les statuts déjà saisis)
+export async function leaderUpdateCharge(leaderCode, agentId, charge) {
+  const { data, error } = await supabase.rpc('leader_update_charge', {
+    p_leader_code: leaderCode,
+    p_agent_id: agentId,
+    p_charge: charge,
+  })
+  if (error) throw error
+  return data
+}
+
 export async function adminRefuseProfile(adminCode, profileCode) {
   const { data, error } = await supabase.rpc('admin_refuse_profile', {
     p_admin_code: adminCode,

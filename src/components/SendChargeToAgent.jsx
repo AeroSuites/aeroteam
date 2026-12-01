@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import * as profileStore from '../lib/profileStore'
@@ -11,10 +11,20 @@ const DAY_NAMES = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI'
 export default function SendChargeToAgent({ team, onClose }) {
   const { tasks, assignments, notes, activeProfile } = useApp()
   const [agents, setAgents] = useState(null)
+  const [progress, setProgress] = useState([])
   const [pick, setPick] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
+
+  const loadProgress = useCallback(() => {
+    profileStore
+      .leaderGetAgentsProgress(activeProfile?.code)
+      .then((res) => {
+        if (res?.ok) setProgress(res.agents || [])
+      })
+      .catch(() => {})
+  }, [activeProfile?.code])
 
   useEffect(() => {
     let alive = true
@@ -26,10 +36,11 @@ export default function SendChargeToAgent({ team, onClose }) {
       .catch(() => {
         if (alive) setAgents([])
       })
+    loadProgress()
     return () => {
       alive = false
     }
-  }, [activeProfile?.code])
+  }, [activeProfile?.code, loadProgress])
 
   const teamTasks = useMemo(
     () => (tasks || []).filter((t) => isAssignedTo(assignments, t.id, team.id)),
@@ -46,6 +57,42 @@ export default function SendChargeToAgent({ team, onClose }) {
     return regs[0] || any || activeProfile?.aircraft || ''
   }, [teamTasks, tasks, activeProfile])
 
+  // Charge existante de l'agent sélectionné pour cette équipe (mise à jour possible)
+  const existing = (progress || []).find(
+    (a) => a.id === pick && a.teamName === team.name
+  )
+
+  // Construit la charge envoyée (date du jour, avion, consignes, lignes)
+  const buildCharge = () => {
+    const d = logicalToday()
+    const dayName = DAY_NAMES[d.getDay()]
+    const dateIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`
+    const chargeTasks = teamTasks.map((t) => ({
+      id: makeId('charge'),
+      seq: t.seq,
+      description: t.description,
+      taskDescription: t.taskDescription,
+      taskSteps: t.taskSteps,
+      taskType: t.taskType,
+      workArea: t.workArea,
+      skills: t.skills,
+      taskBarcode: t.taskBarcode,
+      registration: t.registration,
+      scheduledHours: t.scheduledHours,
+      mtxStatus: 'ACTV',
+    }))
+    const consignes = (notes || [])
+      .filter(
+        (n) =>
+          String(n.title || '').startsWith('[C] ') &&
+          String(n.title || '').toUpperCase().includes(dayName)
+      )
+      .map((n) => ({ title: n.title, content: n.content }))
+    return { dateIso, chargeTasks, consignes }
+  }
+
   const send = async () => {
     const agent = (agents || []).find((a) => a.id === pick)
     if (!agent) return
@@ -53,32 +100,7 @@ export default function SendChargeToAgent({ team, onClose }) {
     setError('')
     setMsg('')
     try {
-      const d = logicalToday()
-      const dayName = DAY_NAMES[d.getDay()]
-      const dateIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
-      ).padStart(2, '0')}`
-      const chargeTasks = teamTasks.map((t) => ({
-        id: makeId('charge'),
-        seq: t.seq,
-        description: t.description,
-        taskDescription: t.taskDescription,
-        taskSteps: t.taskSteps,
-        taskType: t.taskType,
-        workArea: t.workArea,
-        skills: t.skills,
-        taskBarcode: t.taskBarcode,
-        registration: t.registration,
-        scheduledHours: t.scheduledHours,
-        mtxStatus: 'ACTV',
-      }))
-      const consignes = (notes || [])
-        .filter(
-          (n) =>
-            String(n.title || '').startsWith('[C] ') &&
-            String(n.title || '').toUpperCase().includes(dayName)
-        )
-        .map((n) => ({ title: n.title, content: n.content }))
+      const { dateIso, chargeTasks, consignes } = buildCharge()
       const res = await profileStore.leaderSendCharge(activeProfile?.code, agent.id, {
         date: dateIso,
         aircraft,
@@ -98,9 +120,46 @@ export default function SendChargeToAgent({ team, onClose }) {
           `Workload sent to ${agent.name}: ${chargeTasks.length} line(s) + ${consignes.length} instruction(s).`
         )
         setPick('')
+        loadProgress()
       }
     } catch {
       setError('Failed to send (SQL migration executed? offline?).')
+    }
+    setBusy(false)
+  }
+
+  // Met à jour la charge existante : ajoute les nouvelles lignes, retire les
+  // lignes supprimées, et conserve les statuts déjà saisis par l'agent.
+  const updateExisting = async () => {
+    const agent = (agents || []).find((a) => a.id === pick)
+    if (!agent || !existing) return
+    setBusy(true)
+    setError('')
+    setMsg('')
+    try {
+      const { dateIso, chargeTasks, consignes } = buildCharge()
+      const res = await profileStore.leaderUpdateCharge(activeProfile?.code, agent.id, {
+        date: dateIso,
+        aircraft,
+        teamName: team.name,
+        consignes,
+        tasks: chargeTasks,
+      })
+      if (res?.error === 'charge_absente')
+        setError('No existing charge for this agent/team: use "Send workload".')
+      else if (res?.error === 'pas_un_agent')
+        setError(
+          'This profile does not have the Agent role — change its role in Administration → Existing profiles.'
+        )
+      else if (res?.error) setError('Failed to update.')
+      else {
+        setMsg(
+          `Charge updated for ${agent.name}: ${res.added} added, ${res.removed} removed, ${res.kept} kept (statuses preserved).`
+        )
+        loadProgress()
+      }
+    } catch {
+      setError('Failed to update (SQL migration executed? offline?).')
     }
     setBusy(false)
   }
@@ -181,6 +240,13 @@ export default function SendChargeToAgent({ team, onClose }) {
                 </button>
               )
             })}
+          {existing && (
+            <p className="text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded-md px-3 py-2">
+              <strong>{existing.name}</strong> already has a workload for this team:{' '}
+              <strong>Update existing workload</strong> adds/removes lines while keeping the
+              statuses already entered (no reset).
+            </p>
+          )}
         </div>
         <div className="px-4 pb-4 flex items-center gap-2 flex-wrap">
           <button
@@ -190,6 +256,16 @@ export default function SendChargeToAgent({ team, onClose }) {
           >
             {busy ? 'Sending…' : 'Send workload'}
           </button>
+          {existing && (
+            <button
+              onClick={updateExisting}
+              disabled={!pick || busy}
+              className="bg-white text-sky-700 border border-sky-300 px-4 py-2 rounded-md hover:bg-sky-50 disabled:opacity-50 text-sm font-semibold"
+              title="Add the new lines and remove the ones no longer in the team, keeping the statuses already entered"
+            >
+              {busy ? 'Updating…' : 'Update existing workload'}
+            </button>
+          )}
           <button
             onClick={onClose}
             className="text-slate-500 hover:text-slate-800 px-3 py-2 text-sm"
