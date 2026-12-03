@@ -25,6 +25,27 @@ import {
   BarChart3,
 } from 'lucide-react'
 
+// Palette du camembert ATA : hors charte volontairement (plus de couleurs
+// que les bleus autorises), pour rester lisible quand les ATA sont nombreux.
+const ATA_COLORS = [
+  '#2563eb',
+  '#059669',
+  '#d97706',
+  '#7c3aed',
+  '#db2777',
+  '#0891b2',
+  '#ca8a04',
+  '#4f46e5',
+  '#dc2626',
+  '#65a30d',
+  '#9333ea',
+  '#0d9488',
+  '#ea580c',
+  '#475569',
+  '#be185d',
+  '#1d4ed8',
+]
+
 const formatChargeDate = (iso) => {
   if (!iso) return ''
   const d = new Date(`${iso}T12:00:00`)
@@ -173,17 +194,7 @@ export default function MaCharge() {
           {(() => {
             const R = 60
             const CIRC = 2 * Math.PI * R
-            const COLORS = [
-              '#051039',
-              '#003165',
-              '#14438b',
-              '#0045b6',
-              '#00659d',
-              '#315882',
-              '#27395d',
-              '#6b7f9e',
-              '#767676',
-            ]
+            const COLORS = ATA_COLORS
             let acc = 0
             return (
               <div className="relative w-44 h-44 shrink-0">
@@ -225,17 +236,7 @@ export default function MaCharge() {
           })()}
           <div className="flex-1 min-w-0 grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
             {chartSlices.map((s, i) => {
-              const COLORS = [
-                '#051039',
-                '#003165',
-                '#14438b',
-                '#0045b6',
-                '#00659d',
-                '#315882',
-                '#27395d',
-                '#6b7f9e',
-                '#767676',
-              ]
+              const COLORS = ATA_COLORS
               const color = s.other ? '#767676' : COLORS[i % COLORS.length]
               const pct = Math.round((s.tasks.length / yearDone) * 100)
               return (
