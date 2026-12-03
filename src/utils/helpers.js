@@ -567,6 +567,7 @@ export function parseExcelRows(rows, columns, options = {}) {
       scheduledHours: get('scheduledHours') !== undefined ? String(get('scheduledHours')) : undefined,
       actualHours: get('actualHours') !== undefined ? String(get('actualHours')) : undefined,
       taskCode: get('taskCode') !== undefined ? String(get('taskCode')) : undefined,
+      configSlot: get('configSlot') !== undefined ? String(get('configSlot')) : undefined,
       taskBarcode: get('taskBarcode') !== undefined ? String(get('taskBarcode')) : undefined,
       workBarcode: get('workBarcode') !== undefined ? String(get('workBarcode')) : undefined,
       aircraftType: get('aircraftType') ? String(get('aircraftType')) : undefined,

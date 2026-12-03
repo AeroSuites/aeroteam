@@ -22,6 +22,7 @@ import {
   ChevronDown,
   ChevronRight,
   History,
+  BarChart3,
 } from 'lucide-react'
 
 const formatChargeDate = (iso) => {
@@ -83,6 +84,18 @@ export default function MaCharge() {
   const done = tasks.filter((t) => t.mtxStatus === 'COMPLETE').length
   const paused = tasks.filter((t) => t.mtxStatus === 'PAUSE').length
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0
+
+  // Statistiques par Config Slot (tâches effectuées / total)
+  const slotStats = useMemo(() => {
+    const map = {}
+    tasks.forEach((t) => {
+      const slot = String(t.configSlot || '').trim() || '—'
+      if (!map[slot]) map[slot] = { total: 0, done: 0 }
+      map[slot].total += 1
+      if (t.mtxStatus === 'COMPLETE') map[slot].done += 1
+    })
+    return Object.entries(map).sort((a, b) => a[0].localeCompare(b[0]))
+  }, [tasks])
 
   const applyStatus = (list, status) =>
     updateChargeTasks(list.map((t) => t.id), { mtxStatus: status })
@@ -249,6 +262,48 @@ export default function MaCharge() {
           />
         </div>
       </div>
+
+      {/* Statistiques : tâches effectuées par Config Slot */}
+      {slotStats.length > 0 && (
+        <div className="bg-white rounded-xl shadow p-4 sm:p-5">
+          <h2 className="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-3">
+            <BarChart3 className="h-4 w-4 text-sky-500" /> Completed tasks by Config Slot
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {slotStats.map(([slot, info]) => {
+              const p = info.total ? Math.round((info.done / info.total) * 100) : 0
+              return (
+                <div key={slot} className="border border-slate-200 rounded-lg px-3 py-2">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-mono font-bold text-slate-700 truncate" title={slot}>
+                      {slot}
+                    </span>
+                    <span
+                      className={`font-bold ${
+                        p === 100 ? 'text-emerald-600' : 'text-slate-500'
+                      }`}
+                    >
+                      {info.done}/{info.total}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${
+                        p === 100 ? 'bg-emerald-500' : 'bg-sky-500'
+                      }`}
+                      style={{ width: `${p}%` }}
+                    />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <p className="text-[11px] text-slate-400 mt-2">
+            Config Slots come from the workload snapshot: re-send (or update) the workload
+            after this update to see them on older charges.
+          </p>
+        </div>
+      )}
 
       {/* Consignes du jour reçues avec la charge */}
       {(charge.consignes || []).length > 0 && (

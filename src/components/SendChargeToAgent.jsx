@@ -78,6 +78,7 @@ export default function SendChargeToAgent({ team, onClose }) {
       taskType: t.taskType,
       workArea: t.workArea,
       skills: t.skills,
+      configSlot: t.configSlot,
       taskBarcode: t.taskBarcode,
       registration: t.registration,
       scheduledHours: t.scheduledHours,
