@@ -71,6 +71,45 @@ const DEFAULT_EMPTY = {
   charge: null,
 }
 
+// ATA = 2 premiers chiffres du Config Slot
+const ataOf = (slot) => {
+  const m = String(slot || '').trim().match(/^(\d{2})/)
+  return m ? m[1] : ''
+}
+
+const yearOfDate = (d) => {
+  const m = String(d || '').match(/^(\d{4})/)
+  return m ? m[1] : String(new Date().getFullYear())
+}
+
+// Archive initiale : tâches COMPLETE de la charge courante + historique
+const seedAtaStats = (charge, history) => {
+  const out = {}
+  const addList = (c) => {
+    if (!c || !Array.isArray(c.tasks)) return
+    const year = yearOfDate(c.date)
+    c.tasks.forEach((t) => {
+      if (t.mtxStatus !== 'COMPLETE') return
+      const ata = ataOf(t.configSlot)
+      if (!out[year]) out[year] = {}
+      if (!out[year][ata]) out[year][ata] = []
+      out[year][ata].push({
+        seq: t.seq ?? '',
+        description: t.description || '',
+        workArea: t.workArea || '',
+        taskBarcode: t.taskBarcode || '',
+        taskType: t.taskType || '',
+        aircraft: c.aircraft || '',
+        teamName: c.teamName || '',
+        date: c.date || '',
+      })
+    })
+  }
+  ;(history || []).forEach(addList)
+  addList(charge)
+  return out
+}
+
 export function AppProvider({ children }) {
   const [code, setCode] = useState(loadActiveCode)
   const [identifiant, setIdentifiant] = useState(loadActiveIdent)
@@ -90,6 +129,7 @@ export function AppProvider({ children }) {
   const [notes, setNotes] = useState([])
   const [charge, setCharge] = useState(null)
   const [chargeHistory, setChargeHistory] = useState([])
+  const [ataStats, setAtaStats] = useState({})
   const [agentsProgress, setAgentsProgress] = useState([])
   const [loaded, setLoaded] = useState(false)
 
@@ -170,6 +210,14 @@ export function AppProvider({ children }) {
       title: fixMojibake(n.title),
       ...(n.content ? { content: fixMojibake(n.content) } : {}),
     }))
+    // Cumul annuel par ATA (archive des tâches effectuées) : conservé tel quel
+    // s'il existe, sinon initialisé avec la charge courante + l'historique.
+    cleaned.ataStats =
+      data.ataStats &&
+      typeof data.ataStats === 'object' &&
+      !Array.isArray(data.ataStats)
+        ? data.ataStats
+        : seedAtaStats(cleaned.charge, cleaned.chargeHistory)
     setTasks(cleaned.tasks)
     setTeams(cleaned.teams)
     setAssignments(cleaned.assignments)
@@ -182,6 +230,7 @@ export function AppProvider({ children }) {
     setPrimeRequests(cleaned.primeRequests)
     setCharge(cleaned.charge)
     setChargeHistory(cleaned.chargeHistory)
+    setAtaStats(cleaned.ataStats)
     revRef.current = profile.rev ?? 0
     lastSavedJsonRef.current = JSON.stringify(cleaned)
     setActiveProfile({
@@ -226,8 +275,9 @@ export function AppProvider({ children }) {
       primeRequests,
       charge,
       chargeHistory,
+      ataStats,
     }),
-    [tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets, primeRequests, charge, chargeHistory]
+    [tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets, primeRequests, charge, chargeHistory, ataStats]
   )
 
   const performSave = useCallback(
@@ -653,6 +703,48 @@ export function AppProvider({ children }) {
     }
   }, [])
 
+  // Archive annuelle : ajoute/retire une tâche effectuée du cumul par ATA
+  const archiveChargeStatus = useCallback(
+    (task, newStatus) => {
+      if (!task || !newStatus) return
+      const old = String(task.mtxStatus || '')
+      const next = String(newStatus)
+      if (old === next) return
+      const ata = ataOf(task.configSlot)
+      const year = String(new Date().getFullYear())
+      setAtaStats((prev) => {
+        const nextStats = { ...(prev || {}) }
+        const y = { ...(nextStats[year] || {}) }
+        const list = Array.isArray(y[ata]) ? [...y[ata]] : []
+        if (next === 'COMPLETE' && old !== 'COMPLETE') {
+          list.push({
+            seq: task.seq ?? '',
+            description: task.description || '',
+            workArea: task.workArea || '',
+            taskBarcode: task.taskBarcode || '',
+            taskType: task.taskType || '',
+            aircraft: charge?.aircraft || '',
+            teamName: charge?.teamName || '',
+            date: charge?.date || new Date().toISOString().slice(0, 10),
+          })
+        } else if (old === 'COMPLETE' && next !== 'COMPLETE') {
+          const key = (s) => `${s.seq}|${s.description}|${s.workArea}`
+          const k = key(task)
+          for (let i = list.length - 1; i >= 0; i -= 1) {
+            if (key(list[i]) === k) {
+              list.splice(i, 1)
+              break
+            }
+          }
+        }
+        y[ata] = list
+        nextStats[year] = y
+        return nextStats
+      })
+    },
+    [charge]
+  )
+
   // Mise à jour d'une ligne de la charge agent (statut / note) — sauvegardée avec le profil.
   // Un changement de statut est partagé avec les autres agents du même binôme.
   const updateChargeTask = useCallback(
@@ -674,6 +766,7 @@ export function AppProvider({ children }) {
         updates?.mtxStatus &&
         String(updates.mtxStatus) !== String(target.mtxStatus || '')
       ) {
+        archiveChargeStatus(target, updates.mtxStatus)
         shareChargeStatus([
           {
             key: taskContentKey({ ...target, ...updates }),
@@ -682,7 +775,7 @@ export function AppProvider({ children }) {
         ])
       }
     },
-    [charge, shareChargeStatus]
+    [charge, shareChargeStatus, archiveChargeStatus]
   )
 
   const updateChargeTasks = useCallback(
@@ -706,9 +799,12 @@ export function AppProvider({ children }) {
             mtxStatus: updates.mtxStatus,
           }))
         if (entries.length) shareChargeStatus(entries)
+        targets
+          .filter((t) => String(t.mtxStatus || '') !== String(updates.mtxStatus))
+          .forEach((t) => archiveChargeStatus(t, updates.mtxStatus))
       }
     },
-    [charge, shareChargeStatus]
+    [charge, shareChargeStatus, archiveChargeStatus]
   )
 
   // Suivi (leader) : avancement des agents qui ont reçu une charge
@@ -847,12 +943,19 @@ export function AppProvider({ children }) {
     setChargeHistory(
       toArray(data?.chargeHistory).filter((h) => h && typeof h === 'object')
     )
+    setAtaStats(
+      data?.ataStats &&
+        typeof data.ataStats === 'object' &&
+        !Array.isArray(data.ataStats)
+        ? data.ataStats
+        : {}
+    )
   }, [])
 
 const value = {
     tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets,
     primeRequests,
-    charge, chargeHistory, updateChargeTask, updateChargeTasks, agentsProgress, clearAgentCharge, clearAgentChargesByTeam,
+    charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, agentsProgress, clearAgentCharge, clearAgentChargesByTeam,
     activeProfile, code, isAdmin,
     loading, error, saveState, resolveConflict,
     connectProfile, createProfile, requestProfile, disconnect, deleteProfile,

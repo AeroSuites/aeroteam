@@ -48,7 +48,7 @@ const statusPill = (status) =>
     : 'bg-slate-100 text-slate-700'
 
 export default function MaCharge() {
-  const { charge, chargeHistory, updateChargeTask, updateChargeTasks, activeProfile } = useApp()
+  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, activeProfile } = useApp()
   const [descTask, setDescTask] = useState(null)
   const [openNoteId, setOpenNoteId] = useState(null)
   const [noteDraft, setNoteDraft] = useState('')
@@ -85,32 +85,36 @@ export default function MaCharge() {
   const paused = tasks.filter((t) => t.mtxStatus === 'PAUSE').length
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0
 
-  // Statistiques par ATA (2 premiers chiffres du Config Slot), sur les tâches effectuées
-  const ataStats = useMemo(() => {
-    const map = {}
-    tasks.forEach((t) => {
-      const m = String(t.configSlot || '').trim().match(/^(\d{2})/)
-      const ata = m ? m[1] : ''
-      if (!map[ata]) map[ata] = { done: 0, total: 0 }
-      map[ata].total += 1
-      if (t.mtxStatus === 'COMPLETE') map[ata].done += 1
-    })
-    return Object.entries(map)
-      .map(([ata, info]) => ({ ata, ...info }))
-      .sort((a, b) => b.done - a.done || b.total - a.total)
-  }, [tasks])
+  // Statistiques cumulées par ATA (archive annuelle, sauvegardée dans le profil)
+  const statsYears = useMemo(() => {
+    const ys = new Set(Object.keys(ataStats || {}))
+    ys.add(String(new Date().getFullYear()))
+    return [...ys].sort((a, b) => b.localeCompare(a))
+  }, [ataStats])
+
+  const [statsYear, setStatsYear] = useState(() => String(new Date().getFullYear()))
+
+  const yearLists = useMemo(() => {
+    const y = (ataStats && ataStats[statsYear]) || {}
+    return Object.entries(y)
+      .map(([ata, list]) => ({ ata, tasks: Array.isArray(list) ? list : [] }))
+      .filter((g) => g.tasks.length > 0)
+      .sort((a, b) => b.tasks.length - a.tasks.length)
+  }, [ataStats, statsYear])
+
+  const yearDone = yearLists.reduce((n, g) => n + g.tasks.length, 0)
 
   const chartSlices = useMemo(() => {
-    const withDone = ataStats.filter((s) => s.done > 0)
-    if (withDone.length <= 9) return withDone
-    const top = withDone.slice(0, 8)
-    const rest = withDone.slice(8)
-    const other = rest.reduce(
-      (acc, s) => ({ done: acc.done + s.done, total: acc.total + s.total }),
-      { done: 0, total: 0 }
-    )
-    return [...top, { ata: '', done: other.done, total: other.total, other: true }]
-  }, [ataStats])
+    if (yearLists.length <= 9) return yearLists
+    const top = yearLists.slice(0, 8)
+    const rest = yearLists.slice(8)
+    return [
+      ...top,
+      { ata: '', other: true, tasks: rest.flatMap((g) => g.tasks) },
+    ]
+  }, [yearLists])
+
+  const [ataPopup, setAtaPopup] = useState(null)
 
   const applyStatus = (list, status) =>
     updateChargeTasks(list.map((t) => t.id), { mtxStatus: status })
@@ -136,6 +140,137 @@ export default function MaCharge() {
     setOpenNoteId(null)
     setNoteDraft('')
   }
+
+  // Statistiques cumulées par ATA (archive annuelle, sauvegardée dans le profil)
+  const ataSection = (
+    <div className="bg-white rounded-xl shadow p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <h2 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+          <BarChart3 className="h-4 w-4 text-sky-500" /> Completed by ATA — cumulative
+        </h2>
+        <label className="text-xs text-slate-500 flex items-center gap-2">
+          Year
+          <select
+            value={statsYear}
+            onChange={(e) => setStatsYear(e.target.value)}
+            className="border border-slate-300 rounded-md px-2 py-1 text-xs bg-white"
+          >
+            {statsYears.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {yearDone === 0 ? (
+        <p className="text-sm text-slate-400 italic">
+          No completed task archived for {statsYear} yet — totals accumulate (and are saved
+          in the profile) as lines are completed.
+        </p>
+      ) : (
+        <div className="flex flex-col sm:flex-row items-center gap-5">
+          {(() => {
+            const R = 60
+            const CIRC = 2 * Math.PI * R
+            const COLORS = [
+              '#051039',
+              '#003165',
+              '#14438b',
+              '#0045b6',
+              '#00659d',
+              '#315882',
+              '#27395d',
+              '#6b7f9e',
+              '#767676',
+            ]
+            let acc = 0
+            return (
+              <div className="relative w-44 h-44 shrink-0">
+                <svg viewBox="0 0 160 160" className="w-44 h-44 -rotate-90">
+                  <circle cx="80" cy="80" r={R} fill="none" stroke="#e2e8f0" strokeWidth="22" />
+                  {chartSlices.map((s, i) => {
+                    const len = (s.tasks.length / yearDone) * CIRC
+                    const color = s.other ? '#767676' : COLORS[i % COLORS.length]
+                    const el = (
+                      <circle
+                        key={i}
+                        cx="80"
+                        cy="80"
+                        r={R}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth="22"
+                        strokeDasharray={`${len} ${CIRC - len}`}
+                        strokeDashoffset={-acc}
+                        className="cursor-pointer"
+                        onClick={() =>
+                          setAtaPopup({
+                            label: s.other ? 'Other ATAs' : s.ata ? `ATA ${s.ata}` : 'No slot',
+                            tasks: s.tasks,
+                          })
+                        }
+                      />
+                    )
+                    acc += len
+                    return el
+                  })}
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="text-2xl font-bold text-slate-900">{yearDone}</span>
+                  <span className="text-[10px] text-slate-500">done · {statsYear}</span>
+                </div>
+              </div>
+            )
+          })()}
+          <div className="flex-1 min-w-0 grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+            {chartSlices.map((s, i) => {
+              const COLORS = [
+                '#051039',
+                '#003165',
+                '#14438b',
+                '#0045b6',
+                '#00659d',
+                '#315882',
+                '#27395d',
+                '#6b7f9e',
+                '#767676',
+              ]
+              const color = s.other ? '#767676' : COLORS[i % COLORS.length]
+              const pct = Math.round((s.tasks.length / yearDone) * 100)
+              return (
+                <button
+                  key={i}
+                  onClick={() =>
+                    setAtaPopup({
+                      label: s.other ? 'Other ATAs' : s.ata ? `ATA ${s.ata}` : 'No slot',
+                      tasks: s.tasks,
+                    })
+                  }
+                  className="flex items-center gap-2 text-xs min-w-0 text-left hover:bg-slate-50 rounded px-1 py-0.5"
+                >
+                  <span
+                    className="h-2.5 w-2.5 rounded-sm shrink-0"
+                    style={{ backgroundColor: color }}
+                  />
+                  <span className="font-semibold text-slate-700 truncate">
+                    {s.other ? 'Other ATAs' : s.ata ? `ATA ${s.ata}` : 'No slot'}
+                  </span>
+                  <span className="ml-auto shrink-0 text-slate-500">
+                    {s.tasks.length} · {pct}%
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      <p className="text-[11px] text-slate-400 mt-2">
+        Click an ATA to see its tasks. ATA = first two digits of the Config Slot; totals are
+        saved in the profile, year by year.
+      </p>
+    </div>
+  )
 
   const historySection = (
     <div className="bg-white rounded-xl shadow overflow-hidden">
@@ -233,6 +368,7 @@ export default function MaCharge() {
             Your leader will send you your workload (date, aircraft, tasks).
           </p>
         </div>
+        {ataSection}
         {historySection}
       </div>
     )
@@ -278,110 +414,7 @@ export default function MaCharge() {
         </div>
       </div>
 
-      {/* Statistiques : tâches effectuées par ATA (Config Slot) — camembert */}
-      {ataStats.length > 0 && (
-        <div className="bg-white rounded-xl shadow p-4 sm:p-5">
-          <h2 className="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-3">
-            <BarChart3 className="h-4 w-4 text-sky-500" /> Completed by ATA (Config Slot)
-          </h2>
-          {done === 0 ? (
-            <p className="text-sm text-slate-400 italic">
-              No completed task yet — the chart will fill up as you tick lines.
-            </p>
-          ) : (
-            <div className="flex flex-col sm:flex-row items-center gap-5">
-              {(() => {
-                const R = 60
-                const CIRC = 2 * Math.PI * R
-                const COLORS = [
-                  '#051039',
-                  '#003165',
-                  '#14438b',
-                  '#0045b6',
-                  '#00659d',
-                  '#315882',
-                  '#27395d',
-                  '#6b7f9e',
-                  '#767676',
-                ]
-                let acc = 0
-                return (
-                  <div className="relative w-44 h-44 shrink-0">
-                    <svg viewBox="0 0 160 160" className="w-44 h-44 -rotate-90">
-                      <circle
-                        cx="80"
-                        cy="80"
-                        r={R}
-                        fill="none"
-                        stroke="#e2e8f0"
-                        strokeWidth="22"
-                      />
-                      {chartSlices.map((s, i) => {
-                        const len = (s.done / done) * CIRC
-                        const color = s.other ? '#767676' : COLORS[i % COLORS.length]
-                        const el = (
-                          <circle
-                            key={i}
-                            cx="80"
-                            cy="80"
-                            r={R}
-                            fill="none"
-                            stroke={color}
-                            strokeWidth="22"
-                            strokeDasharray={`${len} ${CIRC - len}`}
-                            strokeDashoffset={-acc}
-                          />
-                        )
-                        acc += len
-                        return el
-                      })}
-                    </svg>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-2xl font-bold text-slate-900">{done}</span>
-                      <span className="text-[10px] text-slate-500">done</span>
-                    </div>
-                  </div>
-                )
-              })()}
-              <div className="flex-1 min-w-0 grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
-                {chartSlices.map((s, i) => {
-                  const COLORS = [
-                    '#051039',
-                    '#003165',
-                    '#14438b',
-                    '#0045b6',
-                    '#00659d',
-                    '#315882',
-                    '#27395d',
-                    '#6b7f9e',
-                    '#767676',
-                  ]
-                  const color = s.other ? '#767676' : COLORS[i % COLORS.length]
-                  const pct = Math.round((s.done / done) * 100)
-                  return (
-                    <div key={i} className="flex items-center gap-2 text-xs min-w-0">
-                      <span
-                        className="h-2.5 w-2.5 rounded-sm shrink-0"
-                        style={{ backgroundColor: color }}
-                      />
-                      <span className="font-semibold text-slate-700 truncate">
-                        {s.other ? 'Other ATAs' : s.ata ? `ATA ${s.ata}` : 'No slot'}
-                      </span>
-                      <span className="ml-auto shrink-0 text-slate-500">
-                        {s.done} · {pct}%
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-          <p className="text-[11px] text-slate-400 mt-2">
-            ATA = first two digits of the Config Slot. Charges sent before this update do
-            not contain Config Slot — re-send or update the workload to see them.
-          </p>
-        </div>
-      )}
+      {ataSection}
 
       {/* Consignes du jour reçues avec la charge */}
       {(charge.consignes || []).length > 0 && (
@@ -637,6 +670,70 @@ export default function MaCharge() {
       {historySection}
 
       {/* Popup description / étapes */}
+      {ataPopup && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setAtaPopup(null)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 flex items-start justify-between gap-3 bg-slate-900 text-white rounded-t-xl">
+              <div className="min-w-0">
+                <h2 className="font-bold truncate">
+                  {ataPopup.label} — {ataPopup.tasks.length} completed line(s)
+                </h2>
+                <p className="text-xs text-slate-300">{statsYear}</p>
+              </div>
+              <button
+                onClick={() => setAtaPopup(null)}
+                className="text-slate-300 hover:text-white shrink-0"
+                title="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <ul className="p-3 overflow-y-auto divide-y divide-slate-100">
+              {[...ataPopup.tasks]
+                .sort(
+                  (a, b) =>
+                    String(b.date || '').localeCompare(String(a.date || '')) ||
+                    String(a.seq || '').localeCompare(String(b.seq || ''))
+                )
+                .map((t, i) => (
+                  <li
+                    key={i}
+                    className="py-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-600"
+                  >
+                    <span className="w-10 shrink-0 font-mono font-bold text-slate-400">
+                      {cleanShortValue(t.seq) || '—'}
+                    </span>
+                    <span className="flex-1 min-w-[160px] truncate" title={t.description}>
+                      {t.description}
+                    </span>
+                    {t.workArea && (
+                      <span
+                        className="shrink-0 text-slate-400 truncate max-w-[140px]"
+                        title={t.workArea}
+                      >
+                        {t.workArea}
+                      </span>
+                    )}
+                    {t.taskBarcode && (
+                      <TrfxLink
+                        value={t.taskBarcode}
+                        className="shrink-0 font-mono text-[10px] font-bold text-sky-700"
+                      />
+                    )}
+                    <span className="shrink-0 text-slate-400">{t.date || ''}</span>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
       {descTask && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
