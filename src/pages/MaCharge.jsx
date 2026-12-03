@@ -67,7 +67,7 @@ const statusPill = (status) =>
     : 'bg-slate-100 text-slate-700'
 
 export default function MaCharge() {
-  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, activeProfile } = useApp()
+  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, activeProfile } = useApp()
   const [descTask, setDescTask] = useState(null)
   const [openNoteId, setOpenNoteId] = useState(null)
   const [noteDraft, setNoteDraft] = useState('')
@@ -116,7 +116,10 @@ export default function MaCharge() {
   const yearLists = useMemo(() => {
     const y = (ataStats && ataStats[statsYear]) || {}
     return Object.entries(y)
-      .map(([ata, list]) => ({ ata, tasks: Array.isArray(list) ? list : [] }))
+      .map(([ata, list]) => ({
+        ata,
+        tasks: (Array.isArray(list) ? list : []).map((t) => ({ ...t, _ata: ata })),
+      }))
       .filter((g) => g.tasks.length > 0)
       .sort((a, b) => b.tasks.length - a.tasks.length)
   }, [ataStats, statsYear])
@@ -134,6 +137,15 @@ export default function MaCharge() {
   }, [yearLists])
 
   const [ataPopup, setAtaPopup] = useState(null)
+  const [slotDrafts, setSlotDrafts] = useState({})
+
+  const assignSlot = (task, value) => {
+    const slot = String(value || '').trim()
+    if (!/^\d{2}/.test(slot)) return
+    reclassifyAtaTask(statsYear, task._ata || '', task, slot)
+    setAtaPopup(null)
+    setSlotDrafts({})
+  }
 
   const applyStatus = (list, status) =>
     updateChargeTasks(list.map((t) => t.id), { mtxStatus: status })
@@ -265,8 +277,9 @@ export default function MaCharge() {
         </div>
       )}
       <p className="text-[11px] text-slate-400 mt-2">
-        Click an ATA to see its tasks. ATA = first two digits of the Config Slot; totals are
-        saved in the profile, year by year.
+        Click an ATA to see its tasks; lines without a slot ("No slot") can be assigned one
+        from the popup. ATA = first two digits of the Config Slot; totals are saved in the
+        profile, year by year.
       </p>
     </div>
   )
@@ -683,7 +696,12 @@ export default function MaCharge() {
                 <h2 className="font-bold truncate">
                   {ataPopup.label} — {ataPopup.tasks.length} completed line(s)
                 </h2>
-                <p className="text-xs text-slate-300">{statsYear}</p>
+                <p className="text-xs text-slate-300">
+                  {statsYear}
+                  {ataPopup.tasks.some((t) => !t.slot)
+                    ? ' · no slot: type one below to classify these lines'
+                    : ''}
+                </p>
               </div>
               <button
                 onClick={() => setAtaPopup(null)}
@@ -726,6 +744,26 @@ export default function MaCharge() {
                       />
                     )}
                     <span className="shrink-0 text-slate-400">{t.date || ''}</span>
+                    <span className="shrink-0 flex items-center gap-1">
+                      <input
+                        value={slotDrafts[i] ?? t.slot ?? ''}
+                        onChange={(e) =>
+                          setSlotDrafts((d) => ({ ...d, [i]: e.target.value }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') assignSlot(t, slotDrafts[i] ?? t.slot ?? '')
+                        }}
+                        placeholder="Slot"
+                        className="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
+                        title="Config Slot (e.g. 21-31-11)"
+                      />
+                      <button
+                        onClick={() => assignSlot(t, slotDrafts[i] ?? t.slot ?? '')}
+                        className="text-[10px] font-bold text-sky-700 hover:underline"
+                      >
+                        Set
+                      </button>
+                    </span>
                   </li>
                 ))}
             </ul>

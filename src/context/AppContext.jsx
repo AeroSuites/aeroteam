@@ -99,6 +99,7 @@ const seedAtaStats = (charge, history) => {
         workArea: t.workArea || '',
         taskBarcode: t.taskBarcode || '',
         taskType: t.taskType || '',
+        slot: t.configSlot || '',
         aircraft: c.aircraft || '',
         teamName: c.teamName || '',
         date: c.date || '',
@@ -723,6 +724,7 @@ export function AppProvider({ children }) {
             workArea: task.workArea || '',
             taskBarcode: task.taskBarcode || '',
             taskType: task.taskType || '',
+            slot: task.configSlot || '',
             aircraft: charge?.aircraft || '',
             teamName: charge?.teamName || '',
             date: charge?.date || new Date().toISOString().slice(0, 10),
@@ -744,6 +746,53 @@ export function AppProvider({ children }) {
     },
     [charge]
   )
+
+  // Classe manuellement une tâche archivée dans une ATA (slot saisi par l'utilisateur)
+  const reclassifyAtaTask = useCallback((year, fromAta, task, slot) => {
+    const cleanSlot = String(slot || '').trim()
+    const toAta = ataOf(cleanSlot)
+    if (!task || !toAta) return
+    const same = (s) =>
+      String(s.seq ?? '') === String(task.seq ?? '') &&
+      String(s.description || '') === String(task.description || '') &&
+      String(s.workArea || '') === String(task.workArea || '')
+    setAtaStats((prev) => {
+      const nextStats = { ...(prev || {}) }
+      const y = { ...(nextStats[year] || {}) }
+      const from = Array.isArray(y[fromAta]) ? [...y[fromAta]] : []
+      const idx = from.findIndex(same)
+      if (idx < 0) return prev
+      const entry = { ...from[idx], slot: cleanSlot }
+      if (String(fromAta) === toAta) {
+        from[idx] = entry
+        y[fromAta] = from
+      } else {
+        from.splice(idx, 1)
+        const to = Array.isArray(y[toAta]) ? [...y[toAta]] : []
+        to.push(entry)
+        if (from.length) y[fromAta] = from
+        else delete y[fromAta]
+        y[toAta] = to
+      }
+      nextStats[year] = y
+      return nextStats
+    })
+    setCharge((prev) =>
+      prev && Array.isArray(prev.tasks)
+        ? {
+            ...prev,
+            tasks: prev.tasks.map((t) =>
+              !ataOf(t.configSlot) &&
+              String(t.seq ?? '') === String(task.seq ?? '') &&
+              String(t.description || '') === String(task.description || '') &&
+              String(t.workArea || '') === String(task.workArea || '')
+                ? { ...t, configSlot: cleanSlot }
+                : t
+            ),
+          }
+        : prev
+    )
+  }, [])
 
   // Mise à jour d'une ligne de la charge agent (statut / note) — sauvegardée avec le profil.
   // Un changement de statut est partagé avec les autres agents du même binôme.
@@ -955,7 +1004,7 @@ export function AppProvider({ children }) {
 const value = {
     tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets,
     primeRequests,
-    charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, agentsProgress, clearAgentCharge, clearAgentChargesByTeam,
+    charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, agentsProgress, clearAgentCharge, clearAgentChargesByTeam,
     activeProfile, code, isAdmin,
     loading, error, saveState, resolveConflict,
     connectProfile, createProfile, requestProfile, disconnect, deleteProfile,
