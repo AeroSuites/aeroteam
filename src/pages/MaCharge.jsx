@@ -25,8 +25,6 @@ import {
   BarChart3,
 } from 'lucide-react'
 
-// Palette du camembert ATA : hors charte volontairement (plus de couleurs
-// que les bleus autorises), pour rester lisible quand les ATA sont nombreux.
 const ATA_COLORS = [
   '#2563eb',
   '#059669',
