@@ -85,17 +85,32 @@ export default function MaCharge() {
   const paused = tasks.filter((t) => t.mtxStatus === 'PAUSE').length
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0
 
-  // Statistiques par Config Slot (tâches effectuées / total)
-  const slotStats = useMemo(() => {
+  // Statistiques par ATA (2 premiers chiffres du Config Slot), sur les tâches effectuées
+  const ataStats = useMemo(() => {
     const map = {}
     tasks.forEach((t) => {
-      const slot = String(t.configSlot || '').trim() || '—'
-      if (!map[slot]) map[slot] = { total: 0, done: 0 }
-      map[slot].total += 1
-      if (t.mtxStatus === 'COMPLETE') map[slot].done += 1
+      const m = String(t.configSlot || '').trim().match(/^(\d{2})/)
+      const ata = m ? m[1] : ''
+      if (!map[ata]) map[ata] = { done: 0, total: 0 }
+      map[ata].total += 1
+      if (t.mtxStatus === 'COMPLETE') map[ata].done += 1
     })
-    return Object.entries(map).sort((a, b) => a[0].localeCompare(b[0]))
+    return Object.entries(map)
+      .map(([ata, info]) => ({ ata, ...info }))
+      .sort((a, b) => b.done - a.done || b.total - a.total)
   }, [tasks])
+
+  const chartSlices = useMemo(() => {
+    const withDone = ataStats.filter((s) => s.done > 0)
+    if (withDone.length <= 9) return withDone
+    const top = withDone.slice(0, 8)
+    const rest = withDone.slice(8)
+    const other = rest.reduce(
+      (acc, s) => ({ done: acc.done + s.done, total: acc.total + s.total }),
+      { done: 0, total: 0 }
+    )
+    return [...top, { ata: '', done: other.done, total: other.total, other: true }]
+  }, [ataStats])
 
   const applyStatus = (list, status) =>
     updateChargeTasks(list.map((t) => t.id), { mtxStatus: status })
@@ -263,44 +278,107 @@ export default function MaCharge() {
         </div>
       </div>
 
-      {/* Statistiques : tâches effectuées par Config Slot */}
-      {slotStats.length > 0 && (
+      {/* Statistiques : tâches effectuées par ATA (Config Slot) — camembert */}
+      {ataStats.length > 0 && (
         <div className="bg-white rounded-xl shadow p-4 sm:p-5">
           <h2 className="text-sm font-semibold text-slate-800 flex items-center gap-2 mb-3">
-            <BarChart3 className="h-4 w-4 text-sky-500" /> Completed tasks by Config Slot
+            <BarChart3 className="h-4 w-4 text-sky-500" /> Completed by ATA (Config Slot)
           </h2>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {slotStats.map(([slot, info]) => {
-              const p = info.total ? Math.round((info.done / info.total) * 100) : 0
-              return (
-                <div key={slot} className="border border-slate-200 rounded-lg px-3 py-2">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-mono font-bold text-slate-700 truncate" title={slot}>
-                      {slot}
-                    </span>
-                    <span
-                      className={`font-bold ${
-                        p === 100 ? 'text-emerald-600' : 'text-slate-500'
-                      }`}
-                    >
-                      {info.done}/{info.total}
-                    </span>
+          {done === 0 ? (
+            <p className="text-sm text-slate-400 italic">
+              No completed task yet — the chart will fill up as you tick lines.
+            </p>
+          ) : (
+            <div className="flex flex-col sm:flex-row items-center gap-5">
+              {(() => {
+                const R = 60
+                const CIRC = 2 * Math.PI * R
+                const COLORS = [
+                  '#051039',
+                  '#003165',
+                  '#14438b',
+                  '#0045b6',
+                  '#00659d',
+                  '#315882',
+                  '#27395d',
+                  '#6b7f9e',
+                  '#767676',
+                ]
+                let acc = 0
+                return (
+                  <div className="relative w-44 h-44 shrink-0">
+                    <svg viewBox="0 0 160 160" className="w-44 h-44 -rotate-90">
+                      <circle
+                        cx="80"
+                        cy="80"
+                        r={R}
+                        fill="none"
+                        stroke="#e2e8f0"
+                        strokeWidth="22"
+                      />
+                      {chartSlices.map((s, i) => {
+                        const len = (s.done / done) * CIRC
+                        const color = s.other ? '#767676' : COLORS[i % COLORS.length]
+                        const el = (
+                          <circle
+                            key={i}
+                            cx="80"
+                            cy="80"
+                            r={R}
+                            fill="none"
+                            stroke={color}
+                            strokeWidth="22"
+                            strokeDasharray={`${len} ${CIRC - len}`}
+                            strokeDashoffset={-acc}
+                          />
+                        )
+                        acc += len
+                        return el
+                      })}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="text-2xl font-bold text-slate-900">{done}</span>
+                      <span className="text-[10px] text-slate-500">done</span>
+                    </div>
                   </div>
-                  <div className="mt-1.5 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${
-                        p === 100 ? 'bg-emerald-500' : 'bg-sky-500'
-                      }`}
-                      style={{ width: `${p}%` }}
-                    />
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+                )
+              })()}
+              <div className="flex-1 min-w-0 grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+                {chartSlices.map((s, i) => {
+                  const COLORS = [
+                    '#051039',
+                    '#003165',
+                    '#14438b',
+                    '#0045b6',
+                    '#00659d',
+                    '#315882',
+                    '#27395d',
+                    '#6b7f9e',
+                    '#767676',
+                  ]
+                  const color = s.other ? '#767676' : COLORS[i % COLORS.length]
+                  const pct = Math.round((s.done / done) * 100)
+                  return (
+                    <div key={i} className="flex items-center gap-2 text-xs min-w-0">
+                      <span
+                        className="h-2.5 w-2.5 rounded-sm shrink-0"
+                        style={{ backgroundColor: color }}
+                      />
+                      <span className="font-semibold text-slate-700 truncate">
+                        {s.other ? 'Other ATAs' : s.ata ? `ATA ${s.ata}` : 'No slot'}
+                      </span>
+                      <span className="ml-auto shrink-0 text-slate-500">
+                        {s.done} · {pct}%
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
           <p className="text-[11px] text-slate-400 mt-2">
-            Config Slots come from the workload snapshot: re-send (or update) the workload
-            after this update to see them on older charges.
+            ATA = first two digits of the Config Slot. Charges sent before this update do
+            not contain Config Slot — re-send or update the workload to see them.
           </p>
         </div>
       )}
