@@ -744,26 +744,28 @@ export default function MaCharge() {
                       />
                     )}
                     <span className="shrink-0 text-slate-400">{t.date || ''}</span>
-                    <span className="shrink-0 flex items-center gap-1">
-                      <input
-                        value={slotDrafts[i] ?? t.slot ?? ''}
-                        onChange={(e) =>
-                          setSlotDrafts((d) => ({ ...d, [i]: e.target.value }))
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') assignSlot(t, slotDrafts[i] ?? t.slot ?? '')
-                        }}
-                        placeholder="Slot"
-                        className="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
-                        title="Config Slot (e.g. 21-31-11)"
-                      />
-                      <button
-                        onClick={() => assignSlot(t, slotDrafts[i] ?? t.slot ?? '')}
-                        className="text-[10px] font-bold text-sky-700 hover:underline"
-                      >
-                        Set
-                      </button>
-                    </span>
+                    {!t.slot && (
+                      <span className="shrink-0 flex items-center gap-1">
+                        <input
+                          value={slotDrafts[i] ?? ''}
+                          onChange={(e) =>
+                            setSlotDrafts((d) => ({ ...d, [i]: e.target.value }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') assignSlot(t, slotDrafts[i] ?? '')
+                          }}
+                          placeholder="Slot"
+                          className="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
+                          title="Config Slot (e.g. 21-31-11)"
+                        />
+                        <button
+                          onClick={() => assignSlot(t, slotDrafts[i] ?? '')}
+                          className="text-[10px] font-bold text-sky-700 hover:underline"
+                        >
+                          Set
+                        </button>
+                      </span>
+                    )}
                   </li>
                 ))}
             </ul>
