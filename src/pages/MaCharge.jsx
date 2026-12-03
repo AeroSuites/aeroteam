@@ -127,6 +127,7 @@ export default function MaCharge() {
       )}
       <ul className="divide-y divide-slate-100">
         {chargeHistory.map((h, i) => {
+          if (!h || typeof h !== 'object') return null
           const list = Array.isArray(h.tasks) ? h.tasks : []
           const done = list.filter((t) => t.mtxStatus === 'COMPLETE').length
           const open = openHistory.includes(i)

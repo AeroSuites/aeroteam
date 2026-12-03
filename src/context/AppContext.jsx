@@ -139,7 +139,9 @@ export function AppProvider({ children }) {
       pockets: toArray(data.pockets),
       primeRequests: toArray(data.primeRequests),
       charge: data.charge && typeof data.charge === 'object' ? data.charge : null,
-      chargeHistory: toArray(data.chargeHistory),
+      chargeHistory: toArray(data.chargeHistory).filter(
+        (h) => h && typeof h === 'object'
+      ),
     }
     // Réparation des textes doublement encodés (« Ã© » → « é ») — y compris
     // les données déjà importées ; la correction est enregistrée à la
@@ -842,7 +844,9 @@ export function AppProvider({ children }) {
     setPockets(toArray(data?.pockets))
     setNotes(toArray(data?.notes))
     setCharge(data?.charge && typeof data.charge === 'object' ? data.charge : null)
-    setChargeHistory(toArray(data?.chargeHistory))
+    setChargeHistory(
+      toArray(data?.chargeHistory).filter((h) => h && typeof h === 'object')
+    )
   }, [])
 
 const value = {

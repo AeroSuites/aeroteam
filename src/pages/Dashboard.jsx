@@ -797,6 +797,7 @@ export default function Dashboard() {
             </div>
             <ul className="overflow-y-auto divide-y divide-slate-100">
               {(historyAgent.chargeHistory || []).map((h, i) => {
+                if (!h || typeof h !== 'object') return null
                 const list = Array.isArray(h.tasks) ? h.tasks : []
                 const done = list.filter((t) => t.mtxStatus === 'COMPLETE').length
                 const open = openHist.includes(i)
