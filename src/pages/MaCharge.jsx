@@ -594,11 +594,17 @@ export default function MaCharge() {
                 key={r.id}
                 className="px-3 py-2 flex flex-wrap items-center gap-2 text-xs text-slate-600"
               >
-                <span className="shrink-0 font-semibold text-slate-700 w-20">
-                  {shortDate(r.date)}
-                </span>
                 <span className="shrink-0 font-mono font-bold text-slate-800">
                   {r.aircraft || '—'}
+                </span>
+                {r.taskBarcode && (
+                  <TrfxLink
+                    value={r.taskBarcode}
+                    className="shrink-0 font-mono text-[10px] font-bold text-sky-700"
+                  />
+                )}
+                <span className="shrink-0 font-semibold text-slate-700 w-20">
+                  {shortDate(r.date)}
                 </span>
                 <input
                   value={r.visitType || ''}
@@ -610,12 +616,6 @@ export default function MaCharge() {
                 <span className="flex-1 min-w-[180px] truncate" title={r.description}>
                   {r.description}
                 </span>
-                {r.taskBarcode && (
-                  <TrfxLink
-                    value={r.taskBarcode}
-                    className="shrink-0 font-mono text-[10px] font-bold text-sky-700"
-                  />
-                )}
                 <button
                   onClick={() => removeToiletPrime(r.id)}
                   className="text-slate-300 hover:text-red-600 shrink-0"
