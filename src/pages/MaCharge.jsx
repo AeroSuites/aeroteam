@@ -378,7 +378,7 @@ export default function MaCharge() {
                   <span className="font-semibold text-slate-700 truncate">
                     {s.other ? 'Other ATAs' : ataLabel(s.ata)}
                   </span>
-                  <span className="ml-auto shrink-0 text-slate-500">
+                  <span className="shrink-0 text-slate-500">
                     {s.tasks.length} · {pct}%
                   </span>
                 </button>
