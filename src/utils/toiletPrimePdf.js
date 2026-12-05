@@ -17,7 +17,7 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
       Number(a.seq || 0) - Number(b.seq || 0)
   )
   const pages = Math.max(1, Math.ceil(list.length / MAX_ROWS))
-  const colW = [26, 24, 28, 20, W - 98]
+  const colW = [24, 22, 26, 18, W - 116, 26]
   const rowH = 8.4
   const headerH = 13
 
@@ -58,6 +58,7 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
       'TYPE DE VISITE',
       'DATE',
       ['INTERVENTION SUR CIRCUIT TOILETTE', 'TRAVAUX EFFECTUES SUR CIRCUIT TOILETTE'],
+      'MANAGER',
     ]
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(6.8)
@@ -89,7 +90,7 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
             shown.forEach((line, li) => {
               doc.text(line, x + 1.5, y + 3.4 + li * 3.1)
             })
-          } else {
+          } else if (i < 5) {
             const value =
               i === 0
                 ? item.aircraft || ''
@@ -111,9 +112,6 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(9)
     doc.text(`TOTAL INTERVENTION: ${list.length}`, M, y)
-    doc.text('MANAGER', M + W, y, { align: 'right' })
-    doc.setLineWidth(0.3)
-    doc.line(M + W - 55, y + 2.5, M + W, y + 2.5)
     if (pages > 1) {
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(7)
