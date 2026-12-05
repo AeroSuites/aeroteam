@@ -160,10 +160,10 @@ export default function MaCharge() {
   const [tab, setTab] = useState('tasks')
   const [primeYear, setPrimeYear] = useState(() => String(new Date().getFullYear()))
 
-  const primeKey = (t) =>
+  const primeKeyFor = (c, t) =>
     [
-      charge?.date || '',
-      charge?.aircraft || '',
+      c?.date || '',
+      c?.aircraft || '',
       t.seq ?? '',
       t.description || '',
       t.workArea || '',
@@ -174,17 +174,17 @@ export default function MaCharge() {
     [toiletPrimes]
   )
 
-  const requestPrime = (t) => {
-    if (!charge) return
-    const key = primeKey(t)
+  const requestPrimeFrom = (c, t) => {
+    if (!c || !t) return
+    const key = primeKeyFor(c, t)
     if (primeKeys.has(key)) return
     addToiletPrime({
-      id: `tp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: `tp-${key}`,
       key,
       createdAt: new Date().toISOString(),
-      date: charge.date || new Date().toISOString().slice(0, 10),
-      aircraft: charge.aircraft || '',
-      teamName: charge.teamName || '',
+      date: c.date || new Date().toISOString().slice(0, 10),
+      aircraft: c.aircraft || '',
+      teamName: c.teamName || '',
       seq: t.seq ?? '',
       description: t.description || '',
       taskBarcode: t.taskBarcode || '',
@@ -192,6 +192,8 @@ export default function MaCharge() {
       visitType: '',
     })
   }
+
+  const requestPrime = (t) => requestPrimeFrom(charge, t)
 
   const primeYears = useMemo(() => {
     const ys = new Set(
@@ -365,7 +367,8 @@ export default function MaCharge() {
           {chargeHistory.length})
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
-          The last 10 removed or replaced workloads — click to view the lines.
+          The last 10 removed or replaced workloads — click to view the lines and add a
+          toilet prime request if needed.
         </p>
       </div>
       {chargeHistory.length === 0 && (
@@ -421,6 +424,22 @@ export default function MaCharge() {
                           className="shrink-0 font-mono text-[10px] font-bold text-sky-700 bg-slate-100 border border-slate-200 rounded px-1 py-0.5"
                         />
                       )}
+                      <button
+                        onClick={() => requestPrimeFrom(h, t)}
+                        disabled={primeKeys.has(primeKeyFor(h, t))}
+                        className={`shrink-0 inline-flex items-center justify-center border rounded-full p-1 ${
+                          primeKeys.has(primeKeyFor(h, t))
+                            ? 'bg-sky-100 border-sky-300 text-sky-700'
+                            : 'text-slate-300 border-transparent hover:text-sky-700'
+                        }`}
+                        title={
+                          primeKeys.has(primeKeyFor(h, t))
+                            ? 'Toilet prime requested'
+                            : 'Request toilet prime'
+                        }
+                      >
+                        <Toilet className="h-3.5 w-3.5" />
+                      </button>
                       <span
                         className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${statusPill(
                           t.mtxStatus
@@ -771,14 +790,14 @@ export default function MaCharge() {
                         )}
                         <button
                           onClick={() => requestPrime(t)}
-                          disabled={primeKeys.has(primeKey(t))}
+                          disabled={primeKeys.has(primeKeyFor(charge, t))}
                           className={`shrink-0 inline-flex items-center justify-center border rounded-full p-1 ${
-                            primeKeys.has(primeKey(t))
+                            primeKeys.has(primeKeyFor(charge, t))
                               ? 'bg-sky-100 border-sky-300 text-sky-700'
                               : 'text-slate-300 border-transparent hover:text-sky-700'
                           }`}
                           title={
-                            primeKeys.has(primeKey(t))
+                            primeKeys.has(primeKeyFor(charge, t))
                               ? 'Toilet prime requested'
                               : 'Request toilet prime'
                           }
