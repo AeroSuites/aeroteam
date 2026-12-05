@@ -973,6 +973,12 @@ export function AppProvider({ children }) {
     setToiletPrimes((prev) => prev.filter((r) => r.id !== id))
   }, [])
 
+  const removeChargeHistoryEntry = useCallback((index) => {
+    setChargeHistory((prev) =>
+      Array.isArray(prev) ? prev.filter((_, i) => i !== index) : prev
+    )
+  }, [])
+
   const resetData = useCallback(() => {
     setTasks([])
     setTeams([])
@@ -1024,7 +1030,7 @@ export function AppProvider({ children }) {
 const value = {
     tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets,
     primeRequests,
-    charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, agentsProgress, clearAgentCharge, clearAgentChargesByTeam,
+    charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, removeChargeHistoryEntry, agentsProgress, clearAgentCharge, clearAgentChargesByTeam,
     toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime,
     activeProfile, code, isAdmin,
     loading, error, saveState, resolveConflict,

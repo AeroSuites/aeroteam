@@ -77,7 +77,7 @@ const statusPill = (status) =>
     : 'bg-slate-100 text-slate-700'
 
 export default function MaCharge() {
-  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, activeProfile, toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime } = useApp()
+  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, activeProfile, toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime, removeChargeHistoryEntry } = useApp()
   const [descTask, setDescTask] = useState(null)
   const [openNoteId, setOpenNoteId] = useState(null)
   const [noteDraft, setNoteDraft] = useState('')
@@ -194,6 +194,22 @@ export default function MaCharge() {
   }
 
   const requestPrime = (t) => requestPrimeFrom(charge, t)
+
+  const deleteArchived = (h, i) => {
+    const label = [formatChargeDate(h.date), h.aircraft || '', h.teamName || '']
+      .filter(Boolean)
+      .join(' · ')
+    if (
+      !window.confirm(
+        `Delete this archived workload?\n\n${label}\n\nThe other archives are kept.`
+      )
+    )
+      return
+    removeChargeHistoryEntry(i)
+    setOpenHistory((prev) =>
+      prev.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x))
+    )
+  }
 
   const primeYears = useMemo(() => {
     const ys = new Set(
@@ -384,13 +400,14 @@ export default function MaCharge() {
           const open = openHistory.includes(i)
           return (
             <li key={i}>
+              <div className="flex items-stretch">
               <button
                 onClick={() =>
                   setOpenHistory((prev) =>
                     prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]
                   )
                 }
-                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-left hover:bg-slate-50"
+                className="flex-1 min-w-0 flex items-center gap-2 px-4 py-2.5 text-sm text-left hover:bg-slate-50"
               >
                 {open ? (
                   <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
@@ -408,6 +425,14 @@ export default function MaCharge() {
                   {done}/{list.length} {list.length > 0 && done === list.length ? '✓' : ''}
                 </span>
               </button>
+              <button
+                onClick={() => deleteArchived(h, i)}
+                className="px-3 shrink-0 text-slate-300 hover:text-red-600"
+                title="Delete this archived workload"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+              </div>
               {open && (
                 <ul className="px-4 pb-3 space-y-0.5">
                   {list.map((t) => (
