@@ -149,11 +149,22 @@ export default function MaCharge() {
   const [ataPopup, setAtaPopup] = useState(null)
   const [slotDrafts, setSlotDrafts] = useState({})
 
+  const draftKeyOf = (t) =>
+    [t._ata || '', t.seq ?? '', t.description || '', t.workArea || '', t.taskBarcode || ''].join(
+      '|'
+    )
+
   const assignSlot = (task, value) => {
     const slot = String(value || '').trim()
     if (!slot) return
     reclassifyAtaTask(statsYear, task._ata || '', task, slot)
-    setSlotDrafts({})
+    const dk = draftKeyOf(task)
+    setSlotDrafts((prev) => {
+      if (!(dk in prev)) return prev
+      const next = { ...prev }
+      delete next[dk]
+      return next
+    })
     setAtaPopup((prev) => {
       if (!prev) return prev
       const same = (s) =>
@@ -166,6 +177,15 @@ export default function MaCharge() {
   }
 
   const ataLabel = (ata) => (ata ? (/^\d{2}$/.test(ata) ? `ATA ${ata}` : ata) : 'No slot')
+
+  const openAtaPopup = (s) => {
+    setSlotDrafts({})
+    setAtaPopup({
+      label: s.other ? 'Other ATAs' : ataLabel(s.ata),
+      tasks: s.tasks,
+      other: !!s.other,
+    })
+  }
 
   const [tab, setTab] = useState('tasks')
   const [primeYear, setPrimeYear] = useState(() => String(new Date().getFullYear()))
@@ -326,13 +346,7 @@ export default function MaCharge() {
                         strokeDasharray={`${len} ${CIRC - len}`}
                         strokeDashoffset={-acc}
                         className="cursor-pointer"
-                        onClick={() =>
-                          setAtaPopup({
-                            label: s.other ? 'Other ATAs' : ataLabel(s.ata),
-                            tasks: s.tasks,
-                            other: !!s.other,
-                          })
-                        }
+                        onClick={() => openAtaPopup(s)}
                       />
                     )
                     acc += len
@@ -354,13 +368,7 @@ export default function MaCharge() {
               return (
                 <button
                   key={i}
-                  onClick={() =>
-                    setAtaPopup({
-                      label: s.other ? 'Other ATAs' : ataLabel(s.ata),
-                      tasks: s.tasks,
-                      other: !!s.other,
-                    })
-                  }
+                  onClick={() => openAtaPopup(s)}
                   className="flex items-center gap-2 text-xs min-w-0 text-left hover:bg-slate-50 rounded px-1 py-0.5"
                 >
                   <span
@@ -1006,9 +1014,11 @@ export default function MaCharge() {
                     String(b.date || '').localeCompare(String(a.date || '')) ||
                     String(a.seq || '').localeCompare(String(b.seq || ''))
                 )
-                .map((t, i) => (
+                .map((t) => {
+                  const dk = draftKeyOf(t)
+                  return (
                   <li
-                    key={i}
+                    key={dk}
                     className="py-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-600"
                   >
                     <span className="w-10 shrink-0 font-mono font-bold text-slate-400">
@@ -1034,27 +1044,28 @@ export default function MaCharge() {
                     <span className="shrink-0 text-slate-400">{t.date || ''}</span>
                     <span className="shrink-0 flex items-center gap-1">
                       <input
-                        value={slotDrafts[i] ?? t.slot ?? ''}
+                        value={slotDrafts[dk] ?? t.slot ?? ''}
                         onChange={(e) =>
-                          setSlotDrafts((d) => ({ ...d, [i]: e.target.value }))
+                          setSlotDrafts((d) => ({ ...d, [dk]: e.target.value }))
                         }
                         onKeyDown={(e) => {
                           if (e.key === 'Enter')
-                            assignSlot(t, slotDrafts[i] ?? t.slot ?? '')
+                            assignSlot(t, slotDrafts[dk] ?? t.slot ?? '')
                         }}
                         placeholder="Slot"
                         className="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
                         title="Config Slot or label (e.g. 21-31-11, MPC)"
                       />
                       <button
-                        onClick={() => assignSlot(t, slotDrafts[i] ?? t.slot ?? '')}
+                        onClick={() => assignSlot(t, slotDrafts[dk] ?? t.slot ?? '')}
                         className="text-[10px] font-bold text-sky-700 hover:underline"
                       >
                         Set
                       </button>
                     </span>
                   </li>
-                ))}
+                  )
+                })}
             </ul>
           </div>
         </div>
