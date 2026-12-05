@@ -380,10 +380,10 @@ export default function MaCharge() {
         </div>
       )}
       <p className="text-[11px] text-slate-400 mt-2">
-        Click an ATA to see its tasks; lines without a slot ("No slot") can be assigned one
-        from the popup, and any slot can be changed from the "Other ATAs" popup. ATA = first
-        two digits of the Config Slot (a label such as MPC is also accepted); totals are
-        saved in the profile, year by year.
+        Click an ATA to see its tasks; any line's slot can be changed from its popup, and
+        lines without a slot ("No slot") can be classified there too. ATA = first two digits
+        of the Config Slot (a label such as MPC is also accepted); totals are saved in the
+        profile, year by year.
       </p>
     </div>
   )
@@ -986,11 +986,9 @@ export default function MaCharge() {
                 </h2>
                 <p className="text-xs text-slate-300">
                   {statsYear}
-                  {ataPopup.other
-                    ? ' · change a slot below to reclassify these lines'
-                    : ataPopup.tasks.some((t) => !t.slot)
+                  {ataPopup.tasks.some((t) => !t.slot)
                     ? ' · no slot: type one below to classify these lines'
-                    : ''}
+                    : ' · edit a slot below to reclassify a line'}
                 </p>
               </div>
               <button
@@ -1034,29 +1032,27 @@ export default function MaCharge() {
                       />
                     )}
                     <span className="shrink-0 text-slate-400">{t.date || ''}</span>
-                    {(!t.slot || ataPopup.other) && (
-                      <span className="shrink-0 flex items-center gap-1">
-                        <input
-                          value={slotDrafts[i] ?? t.slot ?? ''}
-                          onChange={(e) =>
-                            setSlotDrafts((d) => ({ ...d, [i]: e.target.value }))
-                          }
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter')
-                              assignSlot(t, slotDrafts[i] ?? t.slot ?? '')
-                          }}
-                          placeholder="Slot"
-                          className="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
-                          title="Config Slot or label (e.g. 21-31-11, MPC)"
-                        />
-                        <button
-                          onClick={() => assignSlot(t, slotDrafts[i] ?? t.slot ?? '')}
-                          className="text-[10px] font-bold text-sky-700 hover:underline"
-                        >
-                          Set
-                        </button>
-                      </span>
-                    )}
+                    <span className="shrink-0 flex items-center gap-1">
+                      <input
+                        value={slotDrafts[i] ?? t.slot ?? ''}
+                        onChange={(e) =>
+                          setSlotDrafts((d) => ({ ...d, [i]: e.target.value }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter')
+                            assignSlot(t, slotDrafts[i] ?? t.slot ?? '')
+                        }}
+                        placeholder="Slot"
+                        className="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
+                        title="Config Slot or label (e.g. 21-31-11, MPC)"
+                      />
+                      <button
+                        onClick={() => assignSlot(t, slotDrafts[i] ?? t.slot ?? '')}
+                        className="text-[10px] font-bold text-sky-700 hover:underline"
+                      >
+                        Set
+                      </button>
+                    </span>
                   </li>
                 ))}
             </ul>
