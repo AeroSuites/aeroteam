@@ -17,7 +17,7 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
       Number(a.seq || 0) - Number(b.seq || 0)
   )
   const pages = Math.max(1, Math.ceil(list.length / MAX_ROWS))
-  const colW = [30, 34, 24, W - 88]
+  const colW = [26, 24, 28, 20, W - 98]
   const rowH = 8.4
   const headerH = 13
 
@@ -54,6 +54,7 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
 
     const headers = [
       'MATRICULE AVION',
+      'TRFX',
       'TYPE DE VISITE',
       'DATE',
       ['INTERVENTION SUR CIRCUIT TOILETTE', 'TRAVAUX EFFECTUES SUR CIRCUIT TOILETTE'],
@@ -80,7 +81,7 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
       colW.forEach((w, i) => {
         doc.rect(x, y, w, rowH)
         if (item) {
-          if (i === 3) {
+          if (i === 4) {
             const lines = doc.splitTextToSize(String(item.description || ''), w - 4)
             const shown = lines.slice(0, 2)
             if (lines.length > 2) shown[1] = `${shown[1].slice(0, Math.max(0, shown[1].length - 2))}…`
@@ -90,7 +91,13 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
             })
           } else {
             const value =
-              i === 0 ? item.aircraft || '' : i === 1 ? item.visitType || '' : fmtDate(item.date)
+              i === 0
+                ? item.aircraft || ''
+                : i === 1
+                ? item.taskBarcode || ''
+                : i === 2
+                ? item.visitType || ''
+                : fmtDate(item.date)
             doc.setFontSize(8)
             doc.text(String(value), x + 1.5, y + rowH / 2 + 1)
           }

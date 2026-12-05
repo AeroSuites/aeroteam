@@ -77,7 +77,7 @@ const statusPill = (status) =>
     : 'bg-slate-100 text-slate-700'
 
 export default function MaCharge() {
-  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, activeProfile, matricule, setMatricule, toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime } = useApp()
+  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, activeProfile, toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime } = useApp()
   const [descTask, setDescTask] = useState(null)
   const [openNoteId, setOpenNoteId] = useState(null)
   const [noteDraft, setNoteDraft] = useState('')
@@ -158,7 +158,6 @@ export default function MaCharge() {
   }
 
   const [tab, setTab] = useState('tasks')
-  const [matriculeDraft, setMatriculeDraft] = useState(null)
   const [primeYear, setPrimeYear] = useState(() => String(new Date().getFullYear()))
 
   const primeKey = (t) =>
@@ -214,16 +213,9 @@ export default function MaCharge() {
     [toiletPrimes, primeYear]
   )
 
-  const commitMatricule = () => {
-    if (matriculeDraft === null) return
-    const v = matriculeDraft.trim()
-    if (v !== matricule) setMatricule(v)
-    setMatriculeDraft(null)
-  }
-
   const primePdfArgs = {
     agentName: activeProfile?.name || '',
-    matricule,
+    matricule: activeProfile?.identifiant || activeProfile?.code || '',
     requests: primeList,
     year: primeYear,
   }
@@ -501,20 +493,13 @@ export default function MaCharge() {
         </label>
       </div>
       <div className="p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs text-slate-500">
-            <span className="block mb-1 font-semibold">Matricule (printed on the form)</span>
-            <input
-              value={matriculeDraft ?? matricule}
-              onChange={(e) => setMatriculeDraft(e.target.value)}
-              onBlur={commitMatricule}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur()
-              }}
-              placeholder="e.g. 123456"
-              className="border border-slate-300 rounded-md px-2 py-1.5 text-sm w-40"
-            />
-          </label>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">
+            Matricule (login ID printed on the form):{' '}
+            <span className="font-semibold text-slate-700">
+              {activeProfile?.identifiant || activeProfile?.code || '—'}
+            </span>
+          </p>
           <div className="flex gap-2">
             <button
               onClick={() => downloadToiletPrimePdf(primePdfArgs)}

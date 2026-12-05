@@ -69,7 +69,6 @@ const DEFAULT_EMPTY = {
   pockets: [],
   primeRequests: [],
   toiletPrimes: [],
-  matricule: '',
   charge: null,
 }
 
@@ -134,7 +133,6 @@ export function AppProvider({ children }) {
   const [chargeHistory, setChargeHistory] = useState([])
   const [ataStats, setAtaStats] = useState({})
   const [toiletPrimes, setToiletPrimes] = useState([])
-  const [matricule, setMatricule] = useState('')
   const [agentsProgress, setAgentsProgress] = useState([])
   const [loaded, setLoaded] = useState(false)
 
@@ -184,7 +182,6 @@ export function AppProvider({ children }) {
       pockets: toArray(data.pockets),
       primeRequests: toArray(data.primeRequests),
       toiletPrimes: toArray(data.toiletPrimes),
-      matricule: String(data.matricule || ''),
       charge: data.charge && typeof data.charge === 'object' ? data.charge : null,
       chargeHistory: toArray(data.chargeHistory).filter(
         (h) => h && typeof h === 'object'
@@ -239,7 +236,6 @@ export function AppProvider({ children }) {
     setChargeHistory(cleaned.chargeHistory)
     setAtaStats(cleaned.ataStats)
     setToiletPrimes(cleaned.toiletPrimes)
-    setMatricule(cleaned.matricule)
     revRef.current = profile.rev ?? 0
     lastSavedJsonRef.current = JSON.stringify(cleaned)
     setActiveProfile({
@@ -283,12 +279,11 @@ export function AppProvider({ children }) {
       pockets,
       primeRequests,
       toiletPrimes,
-      matricule,
       charge,
       chargeHistory,
       ataStats,
     }),
-    [tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets, primeRequests, toiletPrimes, matricule, charge, chargeHistory, ataStats]
+    [tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets, primeRequests, toiletPrimes, charge, chargeHistory, ataStats]
   )
 
   const performSave = useCallback(
@@ -1024,14 +1019,13 @@ export function AppProvider({ children }) {
         : {}
     )
     setToiletPrimes(toArray(data?.toiletPrimes))
-    setMatricule(String(data?.matricule || ''))
   }, [])
 
 const value = {
     tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets,
     primeRequests,
     charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, agentsProgress, clearAgentCharge, clearAgentChargesByTeam,
-    matricule, setMatricule, toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime,
+    toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime,
     activeProfile, code, isAdmin,
     loading, error, saveState, resolveConflict,
     connectProfile, createProfile, requestProfile, disconnect, deleteProfile,
