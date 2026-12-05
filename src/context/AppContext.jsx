@@ -68,6 +68,8 @@ const DEFAULT_EMPTY = {
   notes: [],
   pockets: [],
   primeRequests: [],
+  toiletPrimes: [],
+  matricule: '',
   charge: null,
 }
 
@@ -131,6 +133,8 @@ export function AppProvider({ children }) {
   const [charge, setCharge] = useState(null)
   const [chargeHistory, setChargeHistory] = useState([])
   const [ataStats, setAtaStats] = useState({})
+  const [toiletPrimes, setToiletPrimes] = useState([])
+  const [matricule, setMatricule] = useState('')
   const [agentsProgress, setAgentsProgress] = useState([])
   const [loaded, setLoaded] = useState(false)
 
@@ -179,6 +183,8 @@ export function AppProvider({ children }) {
       notes: toArray(data.notes),
       pockets: toArray(data.pockets),
       primeRequests: toArray(data.primeRequests),
+      toiletPrimes: toArray(data.toiletPrimes),
+      matricule: String(data.matricule || ''),
       charge: data.charge && typeof data.charge === 'object' ? data.charge : null,
       chargeHistory: toArray(data.chargeHistory).filter(
         (h) => h && typeof h === 'object'
@@ -232,6 +238,8 @@ export function AppProvider({ children }) {
     setCharge(cleaned.charge)
     setChargeHistory(cleaned.chargeHistory)
     setAtaStats(cleaned.ataStats)
+    setToiletPrimes(cleaned.toiletPrimes)
+    setMatricule(cleaned.matricule)
     revRef.current = profile.rev ?? 0
     lastSavedJsonRef.current = JSON.stringify(cleaned)
     setActiveProfile({
@@ -274,11 +282,13 @@ export function AppProvider({ children }) {
       notes,
       pockets,
       primeRequests,
+      toiletPrimes,
+      matricule,
       charge,
       chargeHistory,
       ataStats,
     }),
-    [tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets, primeRequests, charge, chargeHistory, ataStats]
+    [tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets, primeRequests, toiletPrimes, matricule, charge, chargeHistory, ataStats]
   )
 
   const performSave = useCallback(
@@ -954,6 +964,20 @@ export function AppProvider({ children }) {
 
   const clearPrimeRequests = useCallback(() => setPrimeRequests([]), [])
 
+  const addToiletPrime = useCallback((req) => {
+    setToiletPrimes((prev) => [...prev, req])
+  }, [])
+
+  const updateToiletPrime = useCallback((id, updates) => {
+    setToiletPrimes((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, ...updates } : r))
+    )
+  }, [])
+
+  const removeToiletPrime = useCallback((id) => {
+    setToiletPrimes((prev) => prev.filter((r) => r.id !== id))
+  }, [])
+
   const resetData = useCallback(() => {
     setTasks([])
     setTeams([])
@@ -999,12 +1023,15 @@ export function AppProvider({ children }) {
         ? data.ataStats
         : {}
     )
+    setToiletPrimes(toArray(data?.toiletPrimes))
+    setMatricule(String(data?.matricule || ''))
   }, [])
 
 const value = {
     tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets,
     primeRequests,
     charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, agentsProgress, clearAgentCharge, clearAgentChargesByTeam,
+    matricule, setMatricule, toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime,
     activeProfile, code, isAdmin,
     loading, error, saveState, resolveConflict,
     connectProfile, createProfile, requestProfile, disconnect, deleteProfile,

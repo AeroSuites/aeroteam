@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import TrfxLink from '../components/TrfxLink'
+import { downloadToiletPrimePdf, printToiletPrimePdf } from '../utils/toiletPrimePdf'
 import {
   getCategoryColor,
   getCategoryLabel,
@@ -23,6 +24,10 @@ import {
   ChevronRight,
   History,
   BarChart3,
+  Toilet,
+  Download,
+  Printer,
+  Trash2,
 } from 'lucide-react'
 
 const ATA_COLORS = [
@@ -57,6 +62,11 @@ const formatChargeDate = (iso) => {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
+const shortDate = (iso) => {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/)
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || '')
+}
+
 const statusPill = (status) =>
   status === 'ACTV'
     ? 'bg-green-100 text-green-700'
@@ -67,7 +77,7 @@ const statusPill = (status) =>
     : 'bg-slate-100 text-slate-700'
 
 export default function MaCharge() {
-  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, activeProfile } = useApp()
+  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, activeProfile, matricule, setMatricule, toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime } = useApp()
   const [descTask, setDescTask] = useState(null)
   const [openNoteId, setOpenNoteId] = useState(null)
   const [noteDraft, setNoteDraft] = useState('')
@@ -145,6 +155,77 @@ export default function MaCharge() {
     reclassifyAtaTask(statsYear, task._ata || '', task, slot)
     setAtaPopup(null)
     setSlotDrafts({})
+  }
+
+  const [tab, setTab] = useState('tasks')
+  const [matriculeDraft, setMatriculeDraft] = useState(null)
+  const [primeYear, setPrimeYear] = useState(() => String(new Date().getFullYear()))
+
+  const primeKey = (t) =>
+    [
+      charge?.date || '',
+      charge?.aircraft || '',
+      t.seq ?? '',
+      t.description || '',
+      t.workArea || '',
+    ].join('|')
+
+  const primeKeys = useMemo(
+    () => new Set((toiletPrimes || []).map((r) => r.key).filter(Boolean)),
+    [toiletPrimes]
+  )
+
+  const requestPrime = (t) => {
+    if (!charge) return
+    const key = primeKey(t)
+    if (primeKeys.has(key)) return
+    addToiletPrime({
+      id: `tp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      key,
+      createdAt: new Date().toISOString(),
+      date: charge.date || new Date().toISOString().slice(0, 10),
+      aircraft: charge.aircraft || '',
+      teamName: charge.teamName || '',
+      seq: t.seq ?? '',
+      description: t.description || '',
+      taskBarcode: t.taskBarcode || '',
+      workArea: t.workArea || '',
+      visitType: '',
+    })
+  }
+
+  const primeYears = useMemo(() => {
+    const ys = new Set(
+      (toiletPrimes || []).map((r) => String(r.date || '').slice(0, 4)).filter(Boolean)
+    )
+    ys.add(String(new Date().getFullYear()))
+    return [...ys].sort((a, b) => b.localeCompare(a))
+  }, [toiletPrimes])
+
+  const primeList = useMemo(
+    () =>
+      (toiletPrimes || [])
+        .filter((r) => String(r.date || '').startsWith(primeYear))
+        .sort(
+          (a, b) =>
+            String(b.date || '').localeCompare(String(a.date || '')) ||
+            Number(a.seq || 0) - Number(b.seq || 0)
+        ),
+    [toiletPrimes, primeYear]
+  )
+
+  const commitMatricule = () => {
+    if (matriculeDraft === null) return
+    const v = matriculeDraft.trim()
+    if (v !== matricule) setMatricule(v)
+    setMatriculeDraft(null)
+  }
+
+  const primePdfArgs = {
+    agentName: activeProfile?.name || '',
+    matricule,
+    requests: primeList,
+    year: primeYear,
   }
 
   const applyStatus = (list, status) =>
@@ -366,6 +447,140 @@ export default function MaCharge() {
     </div>
   )
 
+  const tabBar = (
+    <div className="flex items-center gap-1 border-b border-slate-200">
+      <button
+        onClick={() => setTab('tasks')}
+        className={`px-3 py-2 text-sm font-semibold -mb-px border-b-2 ${
+          tab === 'tasks'
+            ? 'border-[#003165] text-[#003165]'
+            : 'border-transparent text-slate-400 hover:text-slate-600'
+        }`}
+      >
+        My tasks{tasks.length ? ` (${tasks.length})` : ''}
+      </button>
+      <button
+        onClick={() => setTab('toilet')}
+        className={`px-3 py-2 text-sm font-semibold -mb-px border-b-2 inline-flex items-center gap-1.5 ${
+          tab === 'toilet'
+            ? 'border-[#003165] text-[#003165]'
+            : 'border-transparent text-slate-400 hover:text-slate-600'
+        }`}
+      >
+        <Toilet className="h-4 w-4" /> Toilet prime
+        {toiletPrimes.length ? ` (${toiletPrimes.length})` : ''}
+      </button>
+    </div>
+  )
+
+  const toiletSection = (
+    <div className="bg-white rounded-xl shadow overflow-hidden">
+      <div className="px-4 sm:px-5 py-4 border-b bg-slate-50/50 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+            <Toilet className="h-4 w-4 text-sky-600" /> Toilet prime — MTCC
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Requests recorded from your workload lines. The MTCC form is generated
+            automatically with your name, matricule and the requests of the selected year.
+          </p>
+        </div>
+        <label className="text-xs text-slate-500 flex items-center gap-2">
+          Year
+          <select
+            value={primeYear}
+            onChange={(e) => setPrimeYear(e.target.value)}
+            className="border border-slate-300 rounded-md px-2 py-1 text-xs bg-white"
+          >
+            {primeYears.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs text-slate-500">
+            <span className="block mb-1 font-semibold">Matricule (printed on the form)</span>
+            <input
+              value={matriculeDraft ?? matricule}
+              onChange={(e) => setMatriculeDraft(e.target.value)}
+              onBlur={commitMatricule}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+              }}
+              placeholder="e.g. 123456"
+              className="border border-slate-300 rounded-md px-2 py-1.5 text-sm w-40"
+            />
+          </label>
+          <div className="flex gap-2">
+            <button
+              onClick={() => downloadToiletPrimePdf(primePdfArgs)}
+              disabled={!primeList.length}
+              className="inline-flex items-center gap-1.5 bg-[#003165] hover:bg-[#14438b] disabled:opacity-40 text-white text-xs font-semibold rounded-md px-3 py-2"
+            >
+              <Download className="h-3.5 w-3.5" /> Download PDF
+            </button>
+            <button
+              onClick={() => printToiletPrimePdf(primePdfArgs)}
+              disabled={!primeList.length}
+              className="inline-flex items-center gap-1.5 border border-[#003165] text-[#003165] hover:bg-[#003165]/5 disabled:opacity-40 text-xs font-semibold rounded-md px-3 py-2"
+            >
+              <Printer className="h-3.5 w-3.5" /> Print
+            </button>
+          </div>
+        </div>
+        {primeList.length === 0 ? (
+          <p className="text-sm text-slate-400 italic">
+            No toilet prime request for {primeYear}. Open "My tasks" and click the toilet
+            icon on a workload line.
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-100 border border-slate-100 rounded-lg">
+            {primeList.map((r) => (
+              <li
+                key={r.id}
+                className="px-3 py-2 flex flex-wrap items-center gap-2 text-xs text-slate-600"
+              >
+                <span className="shrink-0 font-semibold text-slate-700 w-20">
+                  {shortDate(r.date)}
+                </span>
+                <span className="shrink-0 font-mono font-bold text-slate-800">
+                  {r.aircraft || '—'}
+                </span>
+                <input
+                  value={r.visitType || ''}
+                  onChange={(e) => updateToiletPrime(r.id, { visitType: e.target.value })}
+                  placeholder="Visit type"
+                  className="w-28 border border-slate-200 rounded px-1.5 py-0.5 text-[11px]"
+                  title="Type de visite printed on the form"
+                />
+                <span className="flex-1 min-w-[180px] truncate" title={r.description}>
+                  {r.description}
+                </span>
+                {r.taskBarcode && (
+                  <TrfxLink
+                    value={r.taskBarcode}
+                    className="shrink-0 font-mono text-[10px] font-bold text-sky-700"
+                  />
+                )}
+                <button
+                  onClick={() => removeToiletPrime(r.id)}
+                  className="text-slate-300 hover:text-red-600 shrink-0"
+                  title="Remove request"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+
   if (!charge) {
     return (
       <div className="space-y-6">
@@ -373,15 +588,22 @@ export default function MaCharge() {
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">My workload</h1>
           <p className="text-slate-600 mt-1">Workload sent by your leader</p>
         </div>
-        <div className="bg-white rounded-xl shadow p-10 text-center text-slate-500">
-          <ClipboardList className="h-10 w-10 mx-auto text-slate-300 mb-3" />
-          <p>No workload received yet.</p>
-          <p className="text-sm text-slate-400 mt-1">
-            Your leader will send you your workload (date, aircraft, tasks).
-          </p>
-        </div>
-        {ataSection}
-        {historySection}
+        {tabBar}
+        {tab === 'toilet' ? (
+          toiletSection
+        ) : (
+          <>
+            <div className="bg-white rounded-xl shadow p-10 text-center text-slate-500">
+              <ClipboardList className="h-10 w-10 mx-auto text-slate-300 mb-3" />
+              <p>No workload received yet.</p>
+              <p className="text-sm text-slate-400 mt-1">
+                Your leader will send you your workload (date, aircraft, tasks).
+              </p>
+            </div>
+            {ataSection}
+            {historySection}
+          </>
+        )}
       </div>
     )
   }
@@ -396,6 +618,10 @@ export default function MaCharge() {
         </p>
       </div>
 
+      {tabBar}
+
+      {tab === 'tasks' ? (
+        <>
       {/* Bandeau : date · avion · équipe · progression */}
       <div className="bg-white rounded-xl shadow p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -558,6 +784,22 @@ export default function MaCharge() {
                         {(t.taskDescription || t.taskSteps) && (
                           <FileText className="h-3.5 w-3.5 shrink-0 text-sky-600" />
                         )}
+                        <button
+                          onClick={() => requestPrime(t)}
+                          disabled={primeKeys.has(primeKey(t))}
+                          className={`shrink-0 inline-flex items-center justify-center border rounded-full p-1 ${
+                            primeKeys.has(primeKey(t))
+                              ? 'bg-sky-100 border-sky-300 text-sky-700'
+                              : 'text-slate-300 border-transparent hover:text-sky-700'
+                          }`}
+                          title={
+                            primeKeys.has(primeKey(t))
+                              ? 'Toilet prime requested'
+                              : 'Request toilet prime'
+                          }
+                        >
+                          <Toilet className="h-3.5 w-3.5" />
+                        </button>
                         {t.note ? (
                           <button
                             onClick={() => toggleNote(t)}
@@ -680,6 +922,10 @@ export default function MaCharge() {
       ))}
 
       {historySection}
+        </>
+      ) : (
+        toiletSection
+      )}
 
       {/* Popup description / étapes */}
       {ataPopup && (
