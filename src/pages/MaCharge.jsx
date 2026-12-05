@@ -151,11 +151,21 @@ export default function MaCharge() {
 
   const assignSlot = (task, value) => {
     const slot = String(value || '').trim()
-    if (!/^\d{2}/.test(slot)) return
+    if (!slot) return
     reclassifyAtaTask(statsYear, task._ata || '', task, slot)
-    setAtaPopup(null)
     setSlotDrafts({})
+    setAtaPopup((prev) => {
+      if (!prev) return prev
+      const same = (s) =>
+        String(s.seq ?? '') === String(task.seq ?? '') &&
+        String(s.description || '') === String(task.description || '') &&
+        String(s.workArea || '') === String(task.workArea || '')
+      const remaining = prev.tasks.filter((x) => !same(x))
+      return remaining.length ? { ...prev, tasks: remaining } : null
+    })
   }
+
+  const ataLabel = (ata) => (ata ? (/^\d{2}$/.test(ata) ? `ATA ${ata}` : ata) : 'No slot')
 
   const [tab, setTab] = useState('tasks')
   const [primeYear, setPrimeYear] = useState(() => String(new Date().getFullYear()))
@@ -318,8 +328,9 @@ export default function MaCharge() {
                         className="cursor-pointer"
                         onClick={() =>
                           setAtaPopup({
-                            label: s.other ? 'Other ATAs' : s.ata ? `ATA ${s.ata}` : 'No slot',
+                            label: s.other ? 'Other ATAs' : ataLabel(s.ata),
                             tasks: s.tasks,
+                            other: !!s.other,
                           })
                         }
                       />
@@ -345,8 +356,9 @@ export default function MaCharge() {
                   key={i}
                   onClick={() =>
                     setAtaPopup({
-                      label: s.other ? 'Other ATAs' : s.ata ? `ATA ${s.ata}` : 'No slot',
+                      label: s.other ? 'Other ATAs' : ataLabel(s.ata),
                       tasks: s.tasks,
+                      other: !!s.other,
                     })
                   }
                   className="flex items-center gap-2 text-xs min-w-0 text-left hover:bg-slate-50 rounded px-1 py-0.5"
@@ -356,7 +368,7 @@ export default function MaCharge() {
                     style={{ backgroundColor: color }}
                   />
                   <span className="font-semibold text-slate-700 truncate">
-                    {s.other ? 'Other ATAs' : s.ata ? `ATA ${s.ata}` : 'No slot'}
+                    {s.other ? 'Other ATAs' : ataLabel(s.ata)}
                   </span>
                   <span className="ml-auto shrink-0 text-slate-500">
                     {s.tasks.length} · {pct}%
@@ -369,8 +381,9 @@ export default function MaCharge() {
       )}
       <p className="text-[11px] text-slate-400 mt-2">
         Click an ATA to see its tasks; lines without a slot ("No slot") can be assigned one
-        from the popup. ATA = first two digits of the Config Slot; totals are saved in the
-        profile, year by year.
+        from the popup, and any slot can be changed from the "Other ATAs" popup. ATA = first
+        two digits of the Config Slot (a label such as MPC is also accepted); totals are
+        saved in the profile, year by year.
       </p>
     </div>
   )
@@ -973,7 +986,9 @@ export default function MaCharge() {
                 </h2>
                 <p className="text-xs text-slate-300">
                   {statsYear}
-                  {ataPopup.tasks.some((t) => !t.slot)
+                  {ataPopup.other
+                    ? ' · change a slot below to reclassify these lines'
+                    : ataPopup.tasks.some((t) => !t.slot)
                     ? ' · no slot: type one below to classify these lines'
                     : ''}
                 </p>
@@ -1019,22 +1034,23 @@ export default function MaCharge() {
                       />
                     )}
                     <span className="shrink-0 text-slate-400">{t.date || ''}</span>
-                    {!t.slot && (
+                    {(!t.slot || ataPopup.other) && (
                       <span className="shrink-0 flex items-center gap-1">
                         <input
-                          value={slotDrafts[i] ?? ''}
+                          value={slotDrafts[i] ?? t.slot ?? ''}
                           onChange={(e) =>
                             setSlotDrafts((d) => ({ ...d, [i]: e.target.value }))
                           }
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter') assignSlot(t, slotDrafts[i] ?? '')
+                            if (e.key === 'Enter')
+                              assignSlot(t, slotDrafts[i] ?? t.slot ?? '')
                           }}
                           placeholder="Slot"
                           className="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-[11px]"
-                          title="Config Slot (e.g. 21-31-11)"
+                          title="Config Slot or label (e.g. 21-31-11, MPC)"
                         />
                         <button
-                          onClick={() => assignSlot(t, slotDrafts[i] ?? '')}
+                          onClick={() => assignSlot(t, slotDrafts[i] ?? t.slot ?? '')}
                           className="text-[10px] font-bold text-sky-700 hover:underline"
                         >
                           Set

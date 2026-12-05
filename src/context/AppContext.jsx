@@ -72,10 +72,14 @@ const DEFAULT_EMPTY = {
   charge: null,
 }
 
-// ATA = 2 premiers chiffres du Config Slot
+// ATA = 2 premiers chiffres du Config Slot ; une valeur texte (ex. MPC) est
+// acceptée telle quelle comme groupe.
 const ataOf = (slot) => {
-  const m = String(slot || '').trim().match(/^(\d{2})/)
-  return m ? m[1] : ''
+  const s = String(slot || '').trim()
+  if (!s) return ''
+  const m = s.match(/^(\d{2})/)
+  if (m) return m[1]
+  return s.toUpperCase().replace(/\s+/g, ' ').slice(0, 12)
 }
 
 const yearOfDate = (d) => {
