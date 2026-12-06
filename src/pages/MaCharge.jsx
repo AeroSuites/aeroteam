@@ -809,6 +809,7 @@ export default function MaCharge() {
                     const day = i + 1
                     const iso = isoDay(calYear, m, day)
                     const code = workSchedule[iso] || ''
+                    const weekend = [0, 6].includes(new Date(calYear, m, day).getDay())
                     return (
                       <button
                         key={iso}
@@ -816,6 +817,8 @@ export default function MaCharge() {
                         className={`h-9 rounded border flex flex-col items-center justify-center leading-none ${
                           code
                             ? SCHED_CLS[code]
+                            : weekend
+                            ? 'bg-slate-200 text-slate-400 border-slate-200 hover:bg-slate-300/70'
                             : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                         }`}
                         title={`${iso}${code ? ` · ${code}` : ''}`}
