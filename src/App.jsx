@@ -15,6 +15,7 @@ import ImportConsignes from './pages/ImportConsignes'
 import Admin from './pages/Admin'
 import Primes from './pages/Primes'
 import MaCharge from './pages/MaCharge'
+import WorkCalendar from './pages/WorkCalendar'
 import { PRIMES_ENABLED } from './utils/helpers'
 
 function AppContent() {
@@ -42,6 +43,7 @@ function AppContent() {
         {isAgent ? (
           <>
             <Route path="/ma-charge" element={<MaCharge />} />
+            <Route path="/calendrier" element={<WorkCalendar />} />
             <Route path="/notes" element={<BlocNotes />} />
             <Route path="/consignes" element={<Consignes />} />
             <Route path="/messagerie" element={<Messagerie />} />
@@ -60,6 +62,7 @@ function AppContent() {
             <Route path="/messagerie" element={<Messagerie />} />
             <Route path="/export" element={<Export />} />
             <Route path="/ma-charge" element={<MaCharge />} />
+            <Route path="/calendrier" element={<WorkCalendar />} />
             {isAdmin && <Route path="/admin" element={<Admin />} />}
             {isAdmin && PRIMES_ENABLED && <Route path="/primes" element={<Primes />} />}
             {isAdmin && <Route path="/import-consignes" element={<ImportConsignes />} />}

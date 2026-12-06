@@ -22,6 +22,7 @@ const navItems = [
       { to: '/messagerie', label: 'Messages', messages: true },
     ],
   },
+  { to: '/calendrier', label: 'Calendar' },
   {
     to: '/consignes',
     label: 'Instructions',
@@ -40,6 +41,7 @@ const agentNavItems = [
   { to: '/notes', label: 'Notepad' },
   { to: '/consignes', label: 'Instructions' },
   { to: '/messagerie', label: 'Messages', messages: true },
+  { to: '/calendrier', label: 'Calendar' },
 ]
 
 export default function Layout({ children }) {
