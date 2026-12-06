@@ -82,6 +82,12 @@ const SCHEDULE_CODES = [
     cls: 'bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300',
     chip: 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-300',
   },
+  {
+    code: 'R',
+    long: 'Rest',
+    cls: 'bg-slate-200 text-slate-500 border-slate-300',
+    chip: 'bg-slate-100 text-slate-700 border-slate-300',
+  },
 ]
 
 const SCHED_CLS = Object.fromEntries(SCHEDULE_CODES.map((c) => [c.code, c.cls]))
@@ -248,7 +254,7 @@ export default function MaCharge() {
 
   const scheduleYearCounts = useMemo(() => {
     const prefix = `${calYear}-`
-    const counts = { M: 0, S: 0, N: 0, CA: 0, RT: 0 }
+    const counts = { M: 0, S: 0, N: 0, CA: 0, RT: 0, R: 0 }
     Object.entries(workSchedule || {}).forEach(([k, v]) => {
       if (String(k).startsWith(prefix) && counts[v] !== undefined) counts[v] += 1
     })
@@ -824,7 +830,9 @@ export default function MaCharge() {
                         title={`${iso}${code ? ` · ${code}` : ''}`}
                       >
                         <span className="text-[10px] font-semibold">{day}</span>
-                        <span className="text-[8px] font-bold">{code || '\u00A0'}</span>
+                        <span className="text-[8px] font-bold">
+                          {code && code !== 'R' ? code : '\u00A0'}
+                        </span>
                       </button>
                     )
                   })}
