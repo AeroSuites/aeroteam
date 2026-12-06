@@ -108,7 +108,7 @@ const MONTH_NAMES = [
 const isoDay = (y, m, d) =>
   `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 
-const WEEKDAY_LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+const WEEKDAY_LETTER = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
 
 const formatChargeDate = (iso) => {
   if (!iso) return ''
