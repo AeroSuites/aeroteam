@@ -105,7 +105,6 @@ const MONTH_NAMES = [
   'November',
   'December',
 ]
-const WEEKDAY_SHORT = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
 const isoDay = (y, m, d) =>
   `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 
@@ -753,12 +752,18 @@ export default function MaCharge() {
           <button
             onClick={() => {
               if (
-                window.confirm(
+                !window.confirm(
                   `Clear all the working days recorded for ${calYear}? The other years are kept.`
                 )
-              ) {
-                clearWorkScheduleYear(calYear)
-              }
+              )
+                return
+              if (
+                !window.confirm(
+                  `Second confirmation: permanently delete all ${calYear} entries? This cannot be undone.`
+                )
+              )
+                return
+              clearWorkScheduleYear(calYear)
             }}
             className="inline-flex items-center gap-1 border border-slate-300 text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-300 text-xs font-semibold rounded-md px-2 py-1.5"
             title={`Clear ${calYear}`}
@@ -793,26 +798,20 @@ export default function MaCharge() {
             <Trash2 className="h-3.5 w-3.5" /> Clear
           </button>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {MONTH_NAMES.map((monthName, m) => {
-            const days = new Date(calYear, m + 1, 0).getDate()
-            const lead = (new Date(calYear, m, 1).getDay() + 6) % 7
-            return (
-              <div key={monthName} className="border border-slate-200 rounded-lg p-2">
-                <p className="text-xs font-bold text-slate-700 mb-1">{monthName}</p>
-                <div className="grid grid-cols-7 gap-0.5 mb-0.5">
-                  {WEEKDAY_SHORT.map((w) => (
-                    <span key={w} className="text-center text-[9px] text-slate-400 font-semibold">
-                      {w}
-                    </span>
-                  ))}
-                </div>
-                <div className="grid grid-cols-7 gap-0.5">
-                  {Array.from({ length: lead }).map((_, i) => (
-                    <span key={`e-${i}`} />
-                  ))}
-                  {Array.from({ length: days }).map((_, i) => {
-                    const day = i + 1
+        <div className="overflow-x-auto">
+          <div className="min-w-max space-y-1">
+            {MONTH_NAMES.map((monthName, m) => {
+              const days = new Date(calYear, m + 1, 0).getDate()
+              return (
+                <div key={monthName} className="flex items-center gap-0.5">
+                  <span className="w-9 shrink-0 text-[11px] font-bold text-slate-600 uppercase">
+                    {monthName.slice(0, 3)}
+                  </span>
+                  {Array.from({ length: 31 }).map((_, idx) => {
+                    const day = idx + 1
+                    if (day > days) {
+                      return <span key={`empty-${idx}`} className="w-7 h-8 shrink-0" />
+                    }
                     const iso = isoDay(calYear, m, day)
                     const code = workSchedule[iso] || ''
                     const weekend = [0, 6].includes(new Date(calYear, m, day).getDay())
@@ -820,7 +819,7 @@ export default function MaCharge() {
                       <button
                         key={iso}
                         onClick={() => applyCalDay(iso, code)}
-                        className={`h-9 rounded border flex flex-col items-center justify-center leading-none ${
+                        className={`w-7 h-8 shrink-0 rounded border flex flex-col items-center justify-center leading-none ${
                           code
                             ? SCHED_CLS[code]
                             : weekend
@@ -829,7 +828,7 @@ export default function MaCharge() {
                         }`}
                         title={`${iso}${code ? ` · ${code}` : ''}`}
                       >
-                        <span className="text-[10px] font-semibold">{day}</span>
+                        <span className="text-[9px] font-semibold">{day}</span>
                         <span className="text-[8px] font-bold">
                           {code && code !== 'R' ? code : '\u00A0'}
                         </span>
@@ -837,9 +836,9 @@ export default function MaCharge() {
                     )
                   })}
                 </div>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
       </div>
     </div>
