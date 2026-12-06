@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
-import { Plane, LogOut, ClipboardList, ChevronDown } from 'lucide-react'
+import { Plane, LogOut, ClipboardList, ChevronDown, RefreshCw } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import * as profileStore from '../lib/profileStore'
 import { PRIMES_ENABLED } from '../utils/helpers'
@@ -161,6 +161,24 @@ export default function Layout({ children }) {
     }
   }
 
+  const refreshApp = async () => {
+    if (navigator.onLine) {
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations()
+          await Promise.all(regs.map((r) => r.unregister()))
+        }
+        if (window.caches) {
+          const keys = await caches.keys()
+          await Promise.all(keys.map((k) => caches.delete(k)))
+        }
+      } catch {
+        // on recharge quand meme
+      }
+    }
+    window.location.reload()
+  }
+
   return (
     <div className="min-h-screen bg-slate-100">
       <nav className="bg-gradient-to-br from-[#051039] via-[#003165] to-[#14438b] text-white border-b-4 border-[#ff0000] shadow-lg">
@@ -208,6 +226,13 @@ export default function Layout({ children }) {
                 </p>
               )}
             </div>
+            <button
+              onClick={refreshApp}
+              className="text-slate-300 hover:text-white hover:bg-slate-800 p-2 rounded-md"
+              title="Refresh the app (loads the latest version)"
+            >
+              <RefreshCw className="h-5 w-5" />
+            </button>
             <button
               onClick={switchProfile}
               className="text-slate-300 hover:text-white hover:bg-slate-800 p-2 rounded-md"

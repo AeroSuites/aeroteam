@@ -321,7 +321,7 @@ export default function ImportExcel() {
           </p>
         </div>
         <a
-          href="https://www.vic.klm.com"
+          href="http://vic.klm.com"
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 bg-white border border-sky-300 text-sky-700 px-4 py-2 rounded-md hover:bg-sky-50 text-sm font-semibold"
