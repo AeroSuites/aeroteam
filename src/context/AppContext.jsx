@@ -896,25 +896,24 @@ export function AppProvider({ children }) {
   )
 
   // Suivi (leader) : avancement des agents qui ont reçu une charge
+  const refreshAgentsProgress = useCallback(async () => {
+    if (!isConnected || !loaded) return
+    if (activeProfile?.type === 'agent') return
+    try {
+      const res = await profileStore.leaderGetAgentsProgress(codeRef.current)
+      if (res?.ok) setAgentsProgress(res.agents || [])
+    } catch {
+      // silencieux
+    }
+  }, [isConnected, loaded, activeProfile?.type])
+
   useEffect(() => {
     if (!isConnected || !loaded) return
     if (activeProfile?.type === 'agent') return
-    let alive = true
-    const load = () => {
-      profileStore
-        .leaderGetAgentsProgress(codeRef.current)
-        .then((res) => {
-          if (alive && res?.ok) setAgentsProgress(res.agents || [])
-        })
-        .catch(() => {})
-    }
-    load()
-    const timer = setInterval(load, 60000)
-    return () => {
-      alive = false
-      clearInterval(timer)
-    }
-  }, [isConnected, loaded, activeProfile?.type, activeProfile?.code])
+    refreshAgentsProgress()
+    const timer = setInterval(refreshAgentsProgress, 60000)
+    return () => clearInterval(timer)
+  }, [isConnected, loaded, activeProfile?.type, activeProfile?.code, refreshAgentsProgress])
 
   // Retirer la charge d'un agent (l'agent ne la voit plus)
   const clearAgentCharge = useCallback(async (agentId) => {
@@ -1064,7 +1063,7 @@ export function AppProvider({ children }) {
 const value = {
     tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets,
     primeRequests,
-    charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, removeChargeHistoryEntry, agentsProgress, clearAgentCharge, clearAgentChargesByTeam,
+    charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, removeChargeHistoryEntry, agentsProgress, refreshAgentsProgress, clearAgentCharge, clearAgentChargesByTeam,
     toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime,
     activeProfile, code, isAdmin,
     loading, error, saveState, resolveConflict,

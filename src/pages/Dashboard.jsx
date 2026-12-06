@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useState } from 'react'
+import { useMemo, useEffect, useRef, useState } from 'react'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { openPdfPrint, drawCheckboxCell, drawPriorityBadge, hidePriorityCellText } from '../utils/pdfPrint'
@@ -48,12 +48,34 @@ function groupByZone(blockTasks) {
 }
 
 export default function Dashboard() {
-  const { tasks, teams, assignments, notes, updateNote, removeNote, members, dayMembers, dayLeaders, pockets, activeProfile, agentsProgress, clearAgentCharge, updateTask } = useApp()
+  const { tasks, teams, assignments, notes, updateNote, removeNote, members, dayMembers, dayLeaders, pockets, activeProfile, agentsProgress, refreshAgentsProgress, clearAgentCharge, updateTask } = useApp()
   const [editingConsigneId, setEditingConsigneId] = useState(null)
   const [consigneText, setConsigneText] = useState('')
   const [historyAgent, setHistoryAgent] = useState(null)
   const [openHist, setOpenHist] = useState([])
   const [agentsOpen, setAgentsOpen] = useState(false)
+  const archivedStaleRef = useRef(new Set())
+
+  // Archive automatiquement les charges des jours passes (jour logique, 6 h)
+  // vues sur le tableau de bord, comme le ferait le serveur : elles passent
+  // dans « Previous workloads » de l'agent (10 dernieres).
+  useEffect(() => {
+    if (!agentsProgress?.length) return
+    const d = logicalToday()
+    const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`
+    const stale = agentsProgress.filter((a) => {
+      if (!a.date || String(a.date) >= todayIso) return false
+      if (archivedStaleRef.current.has(a.id)) return false
+      archivedStaleRef.current.add(a.id)
+      return true
+    })
+    if (!stale.length) return
+    Promise.all(stale.map((a) => clearAgentCharge(a.id))).then(() => {
+      refreshAgentsProgress()
+    })
+  }, [agentsProgress, clearAgentCharge, refreshAgentsProgress])
 
   const { todayConsignes, weekConsignes } = useMemo(() => {
     const DAY_ORDER = {
