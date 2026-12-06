@@ -404,7 +404,7 @@ export default function MaCharge() {
           {chargeHistory.length})
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
-          The last 10 removed or replaced workloads — click to view the lines and add a
+          The last 10 archived workloads (past days) — click to view the lines and add a
           toilet prime request if needed.
         </p>
       </div>

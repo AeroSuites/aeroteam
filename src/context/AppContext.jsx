@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import * as profileStore from '../lib/profileStore'
-import { taskContentKey, fixMojibake, TEAM_COLORS } from '../utils/helpers'
+import { taskContentKey, fixMojibake, TEAM_COLORS, logicalToday } from '../utils/helpers'
 import { taskActions } from './tasks'
 import { teamActions } from './teams'
 import { prepActions } from './preparation'
@@ -489,6 +489,36 @@ export function AppProvider({ children }) {
       if (saveTimer.current) clearTimeout(saveTimer.current)
     }
   }, [isConnected, loaded, code, tasks, teams, assignments, members, prepTasks, notes, pockets, performSave, totalPayload])
+
+  // Archive automatiquement la charge quand son jour est passé (jour logique :
+  // bascule à 6 h). La charge du jour reste active ; les précédentes passent
+  // dans « Previous workloads » (10 dernières), comme le fait le serveur.
+  useEffect(() => {
+    if (!isConnected || !loaded || !charge) return
+    const archiveIfStale = () => {
+      if (!charge.date) return
+      const d = logicalToday()
+      const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`
+      if (String(charge.date) >= todayIso) return
+      const entry = charge
+      const key = (c) => [c?.date, c?.aircraft, c?.sentAt, c?.leaderName].join('|')
+      setCharge(null)
+      setChargeHistory((prev) => {
+        const list = Array.isArray(prev) ? prev : []
+        if (list.some((h) => key(h) === key(entry))) return list
+        return [entry, ...list].slice(0, 10)
+      })
+    }
+    archiveIfStale()
+    const timer = setInterval(archiveIfStale, 5 * 60 * 1000)
+    document.addEventListener('visibilitychange', archiveIfStale)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', archiveIfStale)
+    }
+  }, [isConnected, loaded, charge])
 
   const resolveConflict = useCallback(
     async (mode) => {
