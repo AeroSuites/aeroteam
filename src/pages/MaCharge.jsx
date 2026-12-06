@@ -108,6 +108,8 @@ const MONTH_NAMES = [
 const isoDay = (y, m, d) =>
   `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 
+const WEEKDAY_LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+
 const formatChargeDate = (iso) => {
   if (!iso) return ''
   const d = new Date(`${iso}T12:00:00`)
@@ -799,42 +801,63 @@ export default function MaCharge() {
           </button>
         </div>
         <div className="overflow-x-auto">
-          <div className="min-w-max space-y-1">
+          <div className="min-w-max space-y-2">
             {MONTH_NAMES.map((monthName, m) => {
               const days = new Date(calYear, m + 1, 0).getDate()
               return (
-                <div key={monthName} className="flex items-center gap-0.5">
-                  <span className="w-9 shrink-0 text-[11px] font-bold text-slate-600 uppercase">
+                <div key={monthName} className="flex items-stretch gap-0.5">
+                  <span className="w-9 shrink-0 flex items-center text-[11px] font-bold text-slate-600 uppercase">
                     {monthName.slice(0, 3)}
                   </span>
-                  {Array.from({ length: 31 }).map((_, idx) => {
-                    const day = idx + 1
-                    if (day > days) {
-                      return <span key={`empty-${idx}`} className="w-7 h-8 shrink-0" />
-                    }
-                    const iso = isoDay(calYear, m, day)
-                    const code = workSchedule[iso] || ''
-                    const weekend = [0, 6].includes(new Date(calYear, m, day).getDay())
-                    return (
-                      <button
-                        key={iso}
-                        onClick={() => applyCalDay(iso, code)}
-                        className={`w-7 h-8 shrink-0 rounded border flex flex-col items-center justify-center leading-none ${
-                          code
-                            ? SCHED_CLS[code]
-                            : weekend
-                            ? 'bg-slate-200 text-slate-400 border-slate-200 hover:bg-slate-300/70'
-                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                        }`}
-                        title={`${iso}${code ? ` · ${code}` : ''}`}
-                      >
-                        <span className="text-[9px] font-semibold">{day}</span>
-                        <span className="text-[8px] font-bold">
-                          {code && code !== 'R' ? code : '\u00A0'}
-                        </span>
-                      </button>
-                    )
-                  })}
+                  <div className="space-y-0.5">
+                    <div className="flex gap-0.5">
+                      {Array.from({ length: 31 }).map((_, idx) => {
+                        const day = idx + 1
+                        if (day > days) {
+                          return <span key={`wd-${idx}`} className="w-7 h-3 shrink-0" />
+                        }
+                        const dow = new Date(calYear, m, day).getDay()
+                        return (
+                          <span
+                            key={`wd-${idx}`}
+                            className="w-7 h-3 shrink-0 text-center text-[8px] font-semibold text-slate-400 uppercase leading-none"
+                          >
+                            {WEEKDAY_LETTER[dow]}
+                          </span>
+                        )
+                      })}
+                    </div>
+                    <div className="flex gap-0.5">
+                      {Array.from({ length: 31 }).map((_, idx) => {
+                        const day = idx + 1
+                        if (day > days) {
+                          return <span key={`empty-${idx}`} className="w-7 h-8 shrink-0" />
+                        }
+                        const iso = isoDay(calYear, m, day)
+                        const code = workSchedule[iso] || ''
+                        const weekend = [0, 6].includes(new Date(calYear, m, day).getDay())
+                        return (
+                          <button
+                            key={iso}
+                            onClick={() => applyCalDay(iso, code)}
+                            className={`w-7 h-8 shrink-0 rounded border flex flex-col items-center justify-center leading-none ${
+                              code
+                                ? SCHED_CLS[code]
+                                : weekend
+                                ? 'bg-slate-200 text-slate-400 border-slate-200 hover:bg-slate-300/70'
+                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                            }`}
+                            title={`${iso}${code ? ` · ${code}` : ''}`}
+                          >
+                            <span className="text-[9px] font-semibold">{day}</span>
+                            <span className="text-[8px] font-bold">
+                              {code && code !== 'R' ? code : '\u00A0'}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
                 </div>
               )
             })}
