@@ -28,6 +28,8 @@ import {
   Download,
   Printer,
   Trash2,
+  CalendarDays,
+  ChevronLeft,
 } from 'lucide-react'
 
 const ATA_COLORS = [
@@ -48,6 +50,58 @@ const ATA_COLORS = [
   '#be185d',
   '#1d4ed8',
 ]
+
+const SCHEDULE_CODES = [
+  {
+    code: 'M',
+    long: 'Morning',
+    cls: 'bg-amber-100 text-amber-900 border-amber-300',
+    chip: 'bg-amber-50 text-amber-800 border-amber-300',
+  },
+  {
+    code: 'S',
+    long: 'Evening',
+    cls: 'bg-sky-100 text-sky-900 border-sky-300',
+    chip: 'bg-sky-50 text-sky-800 border-sky-300',
+  },
+  {
+    code: 'N',
+    long: 'Night',
+    cls: 'bg-indigo-900 text-white border-indigo-900',
+    chip: 'bg-indigo-900 text-white border-indigo-900',
+  },
+  {
+    code: 'CA',
+    long: 'Annual leave',
+    cls: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+    chip: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+  },
+  {
+    code: 'RT',
+    long: 'RTT',
+    cls: 'bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300',
+    chip: 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-300',
+  },
+]
+
+const SCHED_CLS = Object.fromEntries(SCHEDULE_CODES.map((c) => [c.code, c.cls]))
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+const WEEKDAY_SHORT = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+const isoDay = (y, m, d) =>
+  `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 
 const formatChargeDate = (iso) => {
   if (!iso) return ''
@@ -77,7 +131,7 @@ const statusPill = (status) =>
     : 'bg-slate-100 text-slate-700'
 
 export default function MaCharge() {
-  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, activeProfile, toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime, removeChargeHistoryEntry } = useApp()
+  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, activeProfile, toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime, removeChargeHistoryEntry, workSchedule, setWorkScheduleDay, clearWorkScheduleYear } = useApp()
   const [descTask, setDescTask] = useState(null)
   const [openNoteId, setOpenNoteId] = useState(null)
   const [noteDraft, setNoteDraft] = useState('')
@@ -189,6 +243,25 @@ export default function MaCharge() {
 
   const [tab, setTab] = useState('tasks')
   const [primeYear, setPrimeYear] = useState(() => String(new Date().getFullYear()))
+  const [calYear, setCalYear] = useState(() => new Date().getFullYear())
+  const [calCode, setCalCode] = useState('M')
+
+  const scheduleYearCounts = useMemo(() => {
+    const prefix = `${calYear}-`
+    const counts = { M: 0, S: 0, N: 0, CA: 0, RT: 0 }
+    Object.entries(workSchedule || {}).forEach(([k, v]) => {
+      if (String(k).startsWith(prefix) && counts[v] !== undefined) counts[v] += 1
+    })
+    return counts
+  }, [workSchedule, calYear])
+
+  const applyCalDay = (iso, current) => {
+    if (!calCode) {
+      if (current) setWorkScheduleDay(iso, '')
+      return
+    }
+    setWorkScheduleDay(iso, current === calCode ? '' : calCode)
+  }
 
   const primeKeyFor = (c, t) =>
     [
@@ -527,6 +600,16 @@ export default function MaCharge() {
         <Toilet className="h-4 w-4" /> Toilet prime
         {toiletPrimes.length ? ` (${toiletPrimes.length})` : ''}
       </button>
+      <button
+        onClick={() => setTab('calendar')}
+        className={`px-3 py-2 text-sm font-semibold -mb-px border-b-2 inline-flex items-center gap-1.5 ${
+          tab === 'calendar'
+            ? 'border-[#003165] text-[#003165]'
+            : 'border-transparent text-slate-400 hover:text-slate-600'
+        }`}
+      >
+        <CalendarDays className="h-4 w-4" /> Calendar
+      </button>
     </div>
   )
 
@@ -631,6 +714,126 @@ export default function MaCharge() {
     </div>
   )
 
+  const calendarSection = (
+    <div className="bg-white rounded-xl shadow overflow-hidden">
+      <div className="px-4 sm:px-5 py-4 border-b bg-slate-50/50 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+            <CalendarDays className="h-4 w-4 text-sky-600" /> Work calendar
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Choose a code, then tap the days. Tap the same code on a day to remove it
+            (or use Clear). Your schedule is saved automatically in your profile.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setCalYear((y) => y - 1)}
+            className="border border-slate-300 rounded-md p-1.5 hover:bg-slate-50"
+            title="Previous year"
+          >
+            <ChevronLeft className="h-4 w-4 text-slate-600" />
+          </button>
+          <span className="text-sm font-bold text-slate-800 w-12 text-center tabular-nums">
+            {calYear}
+          </span>
+          <button
+            onClick={() => setCalYear((y) => y + 1)}
+            className="border border-slate-300 rounded-md p-1.5 hover:bg-slate-50"
+            title="Next year"
+          >
+            <ChevronRight className="h-4 w-4 text-slate-600" />
+          </button>
+          <button
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Clear all the working days recorded for ${calYear}? The other years are kept.`
+                )
+              ) {
+                clearWorkScheduleYear(calYear)
+              }
+            }}
+            className="inline-flex items-center gap-1 border border-slate-300 text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-300 text-xs font-semibold rounded-md px-2 py-1.5"
+            title={`Clear ${calYear}`}
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Clear year
+          </button>
+        </div>
+      </div>
+      <div className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {SCHEDULE_CODES.map((c) => (
+            <button
+              key={c.code}
+              onClick={() => setCalCode(c.code)}
+              className={`inline-flex items-center gap-1.5 border rounded-full px-2.5 py-1 text-xs font-semibold ${c.chip} ${
+                calCode === c.code ? 'ring-2 ring-[#003165] ring-offset-1' : ''
+              }`}
+              title={`${c.code} — ${c.long}`}
+            >
+              <span className="font-bold">{c.code}</span>
+              <span className="font-normal">{c.long}</span>
+              <span className="opacity-70">({scheduleYearCounts[c.code] || 0})</span>
+            </button>
+          ))}
+          <button
+            onClick={() => setCalCode('')}
+            className={`inline-flex items-center gap-1.5 border rounded-full px-2.5 py-1 text-xs font-semibold bg-slate-50 text-slate-600 border-slate-300 ${
+              calCode === '' ? 'ring-2 ring-[#003165] ring-offset-1' : ''
+            }`}
+            title="Clear a day"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Clear
+          </button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {MONTH_NAMES.map((monthName, m) => {
+            const days = new Date(calYear, m + 1, 0).getDate()
+            const lead = (new Date(calYear, m, 1).getDay() + 6) % 7
+            return (
+              <div key={monthName} className="border border-slate-200 rounded-lg p-2">
+                <p className="text-xs font-bold text-slate-700 mb-1">{monthName}</p>
+                <div className="grid grid-cols-7 gap-0.5 mb-0.5">
+                  {WEEKDAY_SHORT.map((w) => (
+                    <span key={w} className="text-center text-[9px] text-slate-400 font-semibold">
+                      {w}
+                    </span>
+                  ))}
+                </div>
+                <div className="grid grid-cols-7 gap-0.5">
+                  {Array.from({ length: lead }).map((_, i) => (
+                    <span key={`e-${i}`} />
+                  ))}
+                  {Array.from({ length: days }).map((_, i) => {
+                    const day = i + 1
+                    const iso = isoDay(calYear, m, day)
+                    const code = workSchedule[iso] || ''
+                    return (
+                      <button
+                        key={iso}
+                        onClick={() => applyCalDay(iso, code)}
+                        className={`h-9 rounded border flex flex-col items-center justify-center leading-none ${
+                          code
+                            ? SCHED_CLS[code]
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                        title={`${iso}${code ? ` · ${code}` : ''}`}
+                      >
+                        <span className="text-[10px] font-semibold">{day}</span>
+                        <span className="text-[8px] font-bold">{code || '\u00A0'}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+
   if (!charge) {
     return (
       <div className="space-y-6">
@@ -641,6 +844,8 @@ export default function MaCharge() {
         {tabBar}
         {tab === 'toilet' ? (
           toiletSection
+        ) : tab === 'calendar' ? (
+          calendarSection
         ) : (
           <>
             <div className="bg-white rounded-xl shadow p-10 text-center text-slate-500">
@@ -973,8 +1178,10 @@ export default function MaCharge() {
 
       {historySection}
         </>
-      ) : (
+      ) : tab === 'toilet' ? (
         toiletSection
+      ) : (
+        calendarSection
       )}
 
       {/* Popup description / étapes */}

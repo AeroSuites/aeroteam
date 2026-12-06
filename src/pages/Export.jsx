@@ -8,7 +8,7 @@ export default function Export() {
   const {
     tasks, teams, assignments, resetData, activeProfile, updateOwnProfile,
     members, dayMembers, dayLeaders, prepTasks, notes, pockets, primeRequests,
-    charge, chargeHistory, restoreSession, ataStats, toiletPrimes,
+    charge, chargeHistory, restoreSession, ataStats, toiletPrimes, workSchedule,
   } = useApp()
   const assigned = assignedTaskCount(assignments)
   const unassigned = tasks.length - assigned
@@ -46,7 +46,7 @@ export default function Export() {
       data: {
         tasks, teams, assignments, members, dayMembers, dayLeaders,
         prepTasks, notes, pockets, primeRequests, charge, chargeHistory,
-        ataStats, toiletPrimes,
+        ataStats, toiletPrimes, workSchedule,
       },
     }
     persistSessions([snapshot, ...sessions])

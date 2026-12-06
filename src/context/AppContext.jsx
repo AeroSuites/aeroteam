@@ -69,6 +69,7 @@ const DEFAULT_EMPTY = {
   pockets: [],
   primeRequests: [],
   toiletPrimes: [],
+  workSchedule: {},
   charge: null,
 }
 
@@ -137,6 +138,7 @@ export function AppProvider({ children }) {
   const [chargeHistory, setChargeHistory] = useState([])
   const [ataStats, setAtaStats] = useState({})
   const [toiletPrimes, setToiletPrimes] = useState([])
+  const [workSchedule, setWorkSchedule] = useState({})
   const [agentsProgress, setAgentsProgress] = useState([])
   const [loaded, setLoaded] = useState(false)
 
@@ -186,6 +188,7 @@ export function AppProvider({ children }) {
       pockets: toArray(data.pockets),
       primeRequests: toArray(data.primeRequests),
       toiletPrimes: toArray(data.toiletPrimes),
+      workSchedule: toObject(data.workSchedule),
       charge: data.charge && typeof data.charge === 'object' ? data.charge : null,
       chargeHistory: toArray(data.chargeHistory).filter(
         (h) => h && typeof h === 'object'
@@ -240,6 +243,7 @@ export function AppProvider({ children }) {
     setChargeHistory(cleaned.chargeHistory)
     setAtaStats(cleaned.ataStats)
     setToiletPrimes(cleaned.toiletPrimes)
+    setWorkSchedule(cleaned.workSchedule)
     revRef.current = profile.rev ?? 0
     lastSavedJsonRef.current = JSON.stringify(cleaned)
     setActiveProfile({
@@ -283,11 +287,12 @@ export function AppProvider({ children }) {
       pockets,
       primeRequests,
       toiletPrimes,
+      workSchedule,
       charge,
       chargeHistory,
       ataStats,
     }),
-    [tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets, primeRequests, toiletPrimes, charge, chargeHistory, ataStats]
+    [tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets, primeRequests, toiletPrimes, workSchedule, charge, chargeHistory, ataStats]
   )
 
   const performSave = useCallback(
@@ -1006,6 +1011,27 @@ export function AppProvider({ children }) {
     setToiletPrimes((prev) => prev.filter((r) => r.id !== id))
   }, [])
 
+  const setWorkScheduleDay = useCallback((date, code) => {
+    if (!date) return
+    setWorkSchedule((prev) => {
+      const next = { ...(prev || {}) }
+      if (!code) delete next[date]
+      else next[date] = code
+      return next
+    })
+  }, [])
+
+  const clearWorkScheduleYear = useCallback((year) => {
+    const prefix = `${year}-`
+    setWorkSchedule((prev) => {
+      const next = {}
+      Object.entries(prev || {}).forEach(([k, v]) => {
+        if (!String(k).startsWith(prefix)) next[k] = v
+      })
+      return next
+    })
+  }, [])
+
   const removeChargeHistoryEntry = useCallback((index) => {
     setChargeHistory((prev) =>
       Array.isArray(prev) ? prev.filter((_, i) => i !== index) : prev
@@ -1058,6 +1084,11 @@ export function AppProvider({ children }) {
         : {}
     )
     setToiletPrimes(toArray(data?.toiletPrimes))
+    setWorkSchedule(
+      data?.workSchedule && typeof data.workSchedule === 'object' && !Array.isArray(data.workSchedule)
+        ? data.workSchedule
+        : {}
+    )
   }, [])
 
 const value = {
@@ -1065,6 +1096,7 @@ const value = {
     primeRequests,
     charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, removeChargeHistoryEntry, agentsProgress, refreshAgentsProgress, clearAgentCharge, clearAgentChargesByTeam,
     toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime,
+    workSchedule, setWorkScheduleDay, clearWorkScheduleYear,
     activeProfile, code, isAdmin,
     loading, error, saveState, resolveConflict,
     connectProfile, createProfile, requestProfile, disconnect, deleteProfile,
