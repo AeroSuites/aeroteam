@@ -61,8 +61,8 @@ const SCHEDULE_CODES = [
   {
     code: 'S',
     long: 'Evening',
-    cls: 'bg-sky-100 text-sky-900 border-sky-300',
-    chip: 'bg-sky-50 text-sky-800 border-sky-300',
+    cls: 'bg-blue-200 text-blue-900 border-blue-400',
+    chip: 'bg-blue-100 text-blue-800 border-blue-300',
   },
   {
     code: 'N',
