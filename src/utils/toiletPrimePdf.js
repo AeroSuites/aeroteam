@@ -27,7 +27,7 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
   const pages = Math.max(1, Math.ceil(list.length / MAX_ROWS))
   const colW = [24, 26, 24, 18, W - 118, 26]
   const rowH = 8.4
-  const headerH = 13
+  const headerH = 10
 
   for (let page = 0; page < pages; page += 1) {
     if (page > 0) doc.addPage()
@@ -65,7 +65,7 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
       'TRFX',
       'TYPE DE VISITE',
       'DATE',
-      ['INTERVENTION SUR CIRCUIT TOILETTE', 'TRAVAUX EFFECTUES SUR CIRCUIT TOILETTE'],
+      'INTERVENTION SUR CIRCUIT TOILETTE',
       'MANAGER',
     ]
     doc.setFont('helvetica', 'bold')
@@ -97,8 +97,10 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
             const shown = lines.slice(0, 2)
             if (lines.length > 2) shown[1] = `${shown[1].slice(0, Math.max(0, shown[1].length - 2))}…`
             doc.setFontSize(6.4)
+            const lineH = 3.1
+            const startY = y + (rowH - (shown.length - 1) * lineH) / 2 + 1
             shown.forEach((line, li) => {
-              doc.text(line, x + 1.5, y + 3.4 + li * 3.1)
+              doc.text(line, x + w / 2, startY + li * lineH, { align: 'center' })
             })
           } else if (i < 5) {
             const value =
