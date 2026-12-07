@@ -677,14 +677,8 @@ export default function MaCharge() {
       </div>
 
       {primeForm && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setPrimeForm(null)}
-        >
-          <div
-            className="bg-white rounded-xl shadow-xl w-full max-w-md"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md">
             <div className="px-5 py-4 flex items-center justify-between bg-slate-900 text-white rounded-t-xl">
               <h2 className="font-bold">Manual toilet prime</h2>
               <button
