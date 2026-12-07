@@ -28,6 +28,7 @@ import {
   Download,
   Printer,
   Trash2,
+  Plus,
 } from 'lucide-react'
 
 const ATA_COLORS = [
@@ -265,6 +266,46 @@ export default function MaCharge() {
     matricule: activeProfile?.identifiant || activeProfile?.code || '',
     requests: primeList,
     year: primeYear,
+  }
+
+  const [primeForm, setPrimeForm] = useState(null)
+
+  const openPrimeForm = () => {
+    setPrimeForm({
+      date: charge?.date || new Date().toISOString().slice(0, 10),
+      aircraft: charge?.aircraft || activeProfile?.aircraft || '',
+      trfx: '',
+      visitType: '',
+      description: '',
+    })
+  }
+
+  const submitPrimeForm = () => {
+    if (!primeForm) return
+    const description = String(primeForm.description || '').trim()
+    if (!description) return
+    const date = String(primeForm.date || '').trim()
+    const aircraft = String(primeForm.aircraft || '').trim()
+    const trfx = String(primeForm.trfx || '').trim()
+    const key = ['manual', date, aircraft, trfx, description].join('|')
+    if (!primeKeys.has(key)) {
+      addToiletPrime({
+        id: `tp-${key}`,
+        key,
+        createdAt: new Date().toISOString(),
+        date,
+        aircraft,
+        teamName: charge?.teamName || '',
+        seq: '',
+        description,
+        taskBarcode: trfx,
+        workArea: '',
+        visitType: String(primeForm.visitType || '').trim(),
+        manual: true,
+      })
+    }
+    if (date.length >= 4) setPrimeYear(date.slice(0, 4))
+    setPrimeForm(null)
   }
 
   const applyStatus = (list, status) =>
@@ -537,8 +578,9 @@ export default function MaCharge() {
             <Toilet className="h-4 w-4 text-sky-600" /> Toilet prime — MTCC
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Requests recorded from your workload lines. The MTCC form is generated
-            automatically with your name, matricule and the requests of the selected year.
+            Requests recorded from your workload lines or added manually. The MTCC form is
+            generated automatically with your name, matricule and the requests of the
+            selected year.
           </p>
         </div>
         <label className="text-xs text-slate-500 flex items-center gap-2">
@@ -566,6 +608,12 @@ export default function MaCharge() {
           </p>
           <div className="flex gap-2">
             <button
+              onClick={openPrimeForm}
+              className="inline-flex items-center gap-1.5 border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold rounded-md px-3 py-2"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add prime
+            </button>
+            <button
               onClick={() => downloadToiletPrimePdf(primePdfArgs)}
               disabled={!primeList.length}
               className="inline-flex items-center gap-1.5 bg-[#003165] hover:bg-[#14438b] disabled:opacity-40 text-white text-xs font-semibold rounded-md px-3 py-2"
@@ -583,8 +631,8 @@ export default function MaCharge() {
         </div>
         {primeList.length === 0 ? (
           <p className="text-sm text-slate-400 italic">
-            No toilet prime request for {primeYear}. Open "My tasks" and click the toilet
-            icon on a workload line.
+            No toilet prime request for {primeYear}. Use the toilet icon in "My tasks" or
+            the "Add prime" button.
           </p>
         ) : (
           <ul className="divide-y divide-slate-100 border border-slate-100 rounded-lg">
@@ -627,6 +675,100 @@ export default function MaCharge() {
           </ul>
         )}
       </div>
+
+      {primeForm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setPrimeForm(null)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-xl w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 flex items-center justify-between bg-slate-900 text-white rounded-t-xl">
+              <h2 className="font-bold">Manual toilet prime</h2>
+              <button
+                onClick={() => setPrimeForm(null)}
+                className="text-slate-300 hover:text-white"
+                title="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <label className="block text-xs text-slate-500">
+                <span className="block mb-1 font-semibold">Date</span>
+                <input
+                  type="date"
+                  value={primeForm.date}
+                  onChange={(e) => setPrimeForm((f) => ({ ...f, date: e.target.value }))}
+                  className="w-full border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block text-xs text-slate-500">
+                  <span className="block mb-1 font-semibold">Aircraft</span>
+                  <input
+                    value={primeForm.aircraft}
+                    onChange={(e) =>
+                      setPrimeForm((f) => ({ ...f, aircraft: e.target.value }))
+                    }
+                    placeholder="F-GZNO"
+                    className="w-full border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+                  />
+                </label>
+                <label className="block text-xs text-slate-500">
+                  <span className="block mb-1 font-semibold">TRFX</span>
+                  <input
+                    value={primeForm.trfx}
+                    onChange={(e) => setPrimeForm((f) => ({ ...f, trfx: e.target.value }))}
+                    placeholder="optional"
+                    className="w-full border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+                  />
+                </label>
+              </div>
+              <label className="block text-xs text-slate-500">
+                <span className="block mb-1 font-semibold">Visit type</span>
+                <input
+                  value={primeForm.visitType}
+                  onChange={(e) =>
+                    setPrimeForm((f) => ({ ...f, visitType: e.target.value }))
+                  }
+                  placeholder="optional"
+                  className="w-full border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+                />
+              </label>
+              <label className="block text-xs text-slate-500">
+                <span className="block mb-1 font-semibold">Work performed</span>
+                <textarea
+                  rows={3}
+                  value={primeForm.description}
+                  onChange={(e) =>
+                    setPrimeForm((f) => ({ ...f, description: e.target.value }))
+                  }
+                  placeholder="Toilet circuit intervention / work performed"
+                  className="w-full border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+                />
+              </label>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  onClick={() => setPrimeForm(null)}
+                  className="border border-slate-300 text-slate-600 hover:bg-slate-50 text-xs font-semibold rounded-md px-3 py-2"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={submitPrimeForm}
+                  disabled={!String(primeForm.description || '').trim()}
+                  className="bg-[#003165] hover:bg-[#14438b] disabled:opacity-40 text-white text-xs font-semibold rounded-md px-3 py-2"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 
