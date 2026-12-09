@@ -78,7 +78,7 @@ const statusPill = (status) =>
     : 'bg-slate-100 text-slate-700'
 
 export default function MaCharge() {
-  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, activeProfile, toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime, removeChargeHistoryEntry } = useApp()
+  const { charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, removeChargeHistoryEntry, removeAtaTask, activeProfile, toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime } = useApp()
   const [descTask, setDescTask] = useState(null)
   const [openNoteId, setOpenNoteId] = useState(null)
   const [noteDraft, setNoteDraft] = useState('')
@@ -178,6 +178,22 @@ export default function MaCharge() {
   }
 
   const ataLabel = (ata) => (ata ? (/^\d{2}$/.test(ata) ? `ATA ${ata}` : ata) : 'No slot')
+
+  const removeStatLine = (t) => {
+    if (
+      !window.confirm(
+        `Remove this line from the ${statsYear} ATA stats?\n\n${t.description || ''}`
+      )
+    )
+      return
+    removeAtaTask(statsYear, t._ata || '', t)
+    setAtaPopup((prev) => {
+      if (!prev) return prev
+      const k = draftKeyOf(t)
+      const remaining = prev.tasks.filter((x) => draftKeyOf(x) !== k)
+      return remaining.length ? { ...prev, tasks: remaining } : null
+    })
+  }
 
   const openAtaPopup = (s) => {
     setSlotDrafts({})
@@ -1159,6 +1175,9 @@ export default function MaCharge() {
                     <span className="w-10 shrink-0 font-mono font-bold text-slate-400">
                       {cleanShortValue(t.seq) || '—'}
                     </span>
+                    <span className="shrink-0 font-mono font-semibold text-[10px] text-slate-500">
+                      {t.aircraft || '—'}
+                    </span>
                     <span className="flex-1 min-w-[160px] truncate" title={t.description}>
                       {t.description}
                     </span>
@@ -1198,6 +1217,13 @@ export default function MaCharge() {
                         Set
                       </button>
                     </span>
+                    <button
+                      onClick={() => removeStatLine(t)}
+                      className="shrink-0 text-slate-300 hover:text-red-600"
+                      title="Remove this line from the stats"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </li>
                   )
                 })}

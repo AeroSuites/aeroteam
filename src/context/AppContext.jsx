@@ -1041,9 +1041,9 @@ export function AppProvider({ children }) {
       if (!entry || !Array.isArray(entry.tasks)) return
       const completed = entry.tasks.filter((t) => t.mtxStatus === 'COMPLETE')
       if (!completed.length) return
-      const year =
+      const targetYear =
         String(entry.date || '').slice(0, 4) || String(new Date().getFullYear())
-      const keyOf = (s) =>
+      const exactKey = (s) =>
         [
           s.seq ?? '',
           s.description || '',
@@ -1051,39 +1051,86 @@ export function AppProvider({ children }) {
           s.date || '',
           s.aircraft || '',
         ].join('|')
-      const targets = new Map()
-      completed.forEach((t) => {
-        const k = keyOf({
-          seq: t.seq,
-          description: t.description,
-          workArea: t.workArea,
-          date: entry.date,
-          aircraft: entry.aircraft,
-        })
-        targets.set(k, (targets.get(k) || 0) + 1)
-      })
+      const contentKey = (s) =>
+        [s.seq ?? '', s.description || '', s.workArea || ''].join('|')
       setAtaStats((prev) => {
         const stats = { ...(prev || {}) }
-        const y = { ...(stats[year] || {}) }
-        Object.keys(y).forEach((ata) => {
-          if (!Array.isArray(y[ata])) return
-          y[ata] = y[ata].filter((s) => {
-            const k = keyOf(s)
-            const n = targets.get(k) || 0
-            if (n > 0) {
-              targets.set(k, n - 1)
-              return false
-            }
-            return true
+        const groups = []
+        Object.keys(stats).forEach((yr) => {
+          const y = stats[yr] || {}
+          Object.keys(y).forEach((ata) => {
+            if (Array.isArray(y[ata])) groups.push({ yr, ata, list: [...y[ata]] })
           })
-          if (!y[ata].length) delete y[ata]
         })
-        stats[year] = y
+        groups.sort(
+          (a, b) => (a.yr === targetYear ? 0 : 1) - (b.yr === targetYear ? 0 : 1)
+        )
+        completed.forEach((t) => {
+          const target = {
+            seq: t.seq,
+            description: t.description,
+            workArea: t.workArea,
+            date: entry.date,
+            aircraft: entry.aircraft,
+          }
+          const ek = exactKey(target)
+          const ck = contentKey(target)
+          let hit = null
+          for (const g of groups) {
+            const idx = g.list.findIndex((s) => exactKey(s) === ek)
+            if (idx >= 0) {
+              hit = { g, idx }
+              break
+            }
+          }
+          if (!hit) {
+            for (const g of groups) {
+              const idx = g.list.findIndex((s) => contentKey(s) === ck)
+              if (idx >= 0) {
+                hit = { g, idx }
+                break
+              }
+            }
+          }
+          if (hit) hit.g.list.splice(hit.idx, 1)
+        })
+        groups.forEach(({ yr, ata, list }) => {
+          const y = { ...(stats[yr] || {}) }
+          if (list.length) y[ata] = list
+          else delete y[ata]
+          stats[yr] = y
+        })
         return stats
       })
     },
     [chargeHistory]
   )
+
+  const removeAtaTask = useCallback((year, ata, task) => {
+    if (!task) return
+    const keyOf = (s) =>
+      [
+        s.seq ?? '',
+        s.description || '',
+        s.workArea || '',
+        s.taskBarcode || '',
+        s.date || '',
+        s.aircraft || '',
+      ].join('|')
+    const k = keyOf(task)
+    setAtaStats((prev) => {
+      const stats = { ...(prev || {}) }
+      const y = { ...(stats[year] || {}) }
+      const list = Array.isArray(y[ata]) ? [...y[ata]] : []
+      const idx = list.findIndex((s) => keyOf(s) === k)
+      if (idx < 0) return prev
+      list.splice(idx, 1)
+      if (list.length) y[ata] = list
+      else delete y[ata]
+      stats[year] = y
+      return stats
+    })
+  }, [])
 
   const resetData = useCallback(() => {
     setTasks([])
@@ -1141,7 +1188,7 @@ export function AppProvider({ children }) {
 const value = {
     tasks, teams, assignments, members, dayMembers, dayLeaders, prepTasks, notes, pockets,
     primeRequests,
-    charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, removeChargeHistoryEntry, agentsProgress, refreshAgentsProgress, clearAgentCharge, clearAgentChargesByTeam,
+    charge, chargeHistory, ataStats, updateChargeTask, updateChargeTasks, reclassifyAtaTask, removeChargeHistoryEntry, removeAtaTask, agentsProgress, refreshAgentsProgress, clearAgentCharge, clearAgentChargesByTeam,
     toiletPrimes, addToiletPrime, updateToiletPrime, removeToiletPrime,
     workSchedule, setWorkScheduleDay, clearWorkScheduleYear,
     activeProfile, code, isAdmin,
