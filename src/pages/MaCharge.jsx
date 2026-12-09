@@ -977,6 +977,14 @@ export default function MaCharge() {
                         >
                           {t.description}
                         </span>
+                        {t.note && (
+                          <span
+                            className="shrink-0 max-w-[35%] truncate font-bold text-slate-700"
+                            title={t.note}
+                          >
+                            {t.note}
+                          </span>
+                        )}
                         {tok && (
                           <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#ff0000]/10 text-[#ff0000] border border-[#ff0000]/40 whitespace-nowrap">
                             {tok}
@@ -1075,16 +1083,6 @@ export default function MaCharge() {
                           )}
                         </span>
                         </div>
-                        {t.note && openNoteId !== t.id && (
-                          <button
-                            onClick={() => toggleNote(t)}
-                            className="w-full text-left px-3 pb-2 flex items-start gap-1.5 text-[11px] text-amber-800 bg-amber-50/60"
-                            title="Note from the leader — click to edit"
-                          >
-                            <StickyNote className="h-3 w-3 shrink-0 mt-0.5" />
-                            <span className="whitespace-pre-wrap break-words">{t.note}</span>
-                          </button>
-                        )}
                         {openNoteId === t.id && (
                           <div className="px-3 pb-3">
                             <textarea
