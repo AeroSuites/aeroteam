@@ -1170,7 +1170,7 @@ export default function MaCharge() {
                   return (
                   <li
                     key={dk}
-                    className="py-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-600"
+                    className="py-1.5 flex items-center gap-2 text-xs text-slate-600 min-w-0"
                   >
                     <span className="w-10 shrink-0 font-mono font-bold text-slate-400">
                       {cleanShortValue(t.seq) || '—'}
@@ -1178,12 +1178,12 @@ export default function MaCharge() {
                     <span className="shrink-0 font-mono font-semibold text-[10px] text-slate-500">
                       {t.aircraft || '—'}
                     </span>
-                    <span className="flex-1 min-w-[160px] truncate" title={t.description}>
+                    <span className="flex-1 min-w-0 truncate" title={t.description}>
                       {t.description}
                     </span>
                     {t.workArea && (
                       <span
-                        className="shrink-0 text-slate-400 truncate max-w-[140px]"
+                        className="hidden sm:inline shrink-0 text-slate-400 truncate max-w-[110px]"
                         title={t.workArea}
                       >
                         {t.workArea}
