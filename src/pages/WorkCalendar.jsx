@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext'
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
+import { downloadCalendarJpeg } from '../utils/calendarJpeg'
+import { ChevronLeft, ChevronRight, Trash2, Download } from 'lucide-react'
 
 const SCHEDULE_CODES = [
   {
@@ -137,6 +138,13 @@ export default function WorkCalendar() {
               title="Next year"
             >
               <ChevronRight className="h-4 w-4 text-slate-600" />
+            </button>
+            <button
+              onClick={() => downloadCalendarJpeg({ year: calYear, schedule: workSchedule })}
+              className="inline-flex items-center gap-1 border border-[#003165] text-[#003165] hover:bg-[#003165]/5 text-xs font-semibold rounded-md px-2 py-1.5"
+              title={`Download the ${calYear} calendar as JPEG`}
+            >
+              <Download className="h-3.5 w-3.5" /> JPEG
             </button>
             <button
               onClick={() => {

@@ -265,22 +265,50 @@ export default function ImportExcel() {
     // Même immatriculation : proposer d'intégrer (ou d'exclure) les lignes
     // Lignes COMPLETE : incluses uniquement si la case dédiée est cochée
     // (le choix se fait avant l'import, sans pop-up).
-    addTasks(list)
+    // Lignes déjà présentes dans Next shift prep : ne pas les réimporter
+    // (sinon doublon dans Tasks après un second import du même fichier).
+    const prepSeqs = new Set(
+      (prepTasks || [])
+        .filter((t) => t.seq !== undefined && t.seq !== '')
+        .map((t) => String(t.seq))
+    )
+    const prepKeys = new Set((prepTasks || []).map(taskContentKey))
+    const inPrep = (t) =>
+      (t.seq !== undefined && t.seq !== '' && prepSeqs.has(String(t.seq))) ||
+      prepKeys.has(taskContentKey(t))
+
+    const listToAdd = list.filter((t) => !inPrep(t))
+    addTasks(listToAdd)
     let completeAdded = 0
     if (includeCompleteCheck && completeLines.length > 0) {
       const bySeq = new Map()
       tasks.forEach((t) => {
         if (t.seq !== undefined && t.seq !== '') bySeq.set(String(t.seq), t)
       })
+      const prepBySeq = new Map()
+      const prepByKey = new Map()
+      ;(prepTasks || []).forEach((t) => {
+        if (t.seq !== undefined && t.seq !== '') prepBySeq.set(String(t.seq), t)
+        const k = taskContentKey(t)
+        if (!prepByKey.has(k)) prepByKey.set(k, t)
+      })
       const toAdd = []
       const toUpdate = []
+      const prepToComplete = new Set()
       completeLines.forEach((t) => {
         const existing = t.seq !== undefined && t.seq !== '' ? bySeq.get(String(t.seq)) : null
         if (existing) {
           if (existing.mtxStatus !== 'COMPLETE') toUpdate.push(existing.id)
-        } else {
-          toAdd.push(t)
+          return
         }
+        const prep =
+          (t.seq !== undefined && t.seq !== '' ? prepBySeq.get(String(t.seq)) : null) ||
+          prepByKey.get(taskContentKey(t))
+        if (prep) {
+          if (prep.mtxStatus !== 'COMPLETE') prepToComplete.add(prep.id)
+          return
+        }
+        toAdd.push(t)
       })
       if (toAdd.length) addTasks(toAdd)
       if (toUpdate.length) {
@@ -292,12 +320,15 @@ export default function ImportExcel() {
         const prepIds = (prepTasks || [])
           .filter((t) => keys.has(taskContentKey(t)))
           .map((t) => t.id)
-        if (prepIds.length) updatePrepTasks(prepIds, { mtxStatus: 'COMPLETE' })
+        prepIds.forEach((id) => prepToComplete.add(id))
       }
-      completeAdded = toAdd.length + toUpdate.length
+      if (prepToComplete.size) {
+        updatePrepTasks([...prepToComplete], { mtxStatus: 'COMPLETE' })
+      }
+      completeAdded = toAdd.length + toUpdate.length + prepToComplete.size
     }
     setCompleteImported(completeAdded)
-    setImportedCount(list.length)
+    setImportedCount(listToAdd.length)
     setImported(true)
   }
 

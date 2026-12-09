@@ -82,6 +82,7 @@ export default function SendChargeToAgent({ team, onClose }) {
       taskBarcode: t.taskBarcode,
       registration: t.registration,
       scheduledHours: t.scheduledHours,
+      note: t.note,
       mtxStatus: 'ACTV',
     }))
     const consignes = (notes || [])

@@ -1032,11 +1032,58 @@ export function AppProvider({ children }) {
     })
   }, [])
 
-  const removeChargeHistoryEntry = useCallback((index) => {
-    setChargeHistory((prev) =>
-      Array.isArray(prev) ? prev.filter((_, i) => i !== index) : prev
-    )
-  }, [])
+  const removeChargeHistoryEntry = useCallback(
+    (index) => {
+      const entry = Array.isArray(chargeHistory) ? chargeHistory[index] : null
+      setChargeHistory((prev) =>
+        Array.isArray(prev) ? prev.filter((_, i) => i !== index) : prev
+      )
+      if (!entry || !Array.isArray(entry.tasks)) return
+      const completed = entry.tasks.filter((t) => t.mtxStatus === 'COMPLETE')
+      if (!completed.length) return
+      const year =
+        String(entry.date || '').slice(0, 4) || String(new Date().getFullYear())
+      const keyOf = (s) =>
+        [
+          s.seq ?? '',
+          s.description || '',
+          s.workArea || '',
+          s.date || '',
+          s.aircraft || '',
+        ].join('|')
+      const targets = new Map()
+      completed.forEach((t) => {
+        const k = keyOf({
+          seq: t.seq,
+          description: t.description,
+          workArea: t.workArea,
+          date: entry.date,
+          aircraft: entry.aircraft,
+        })
+        targets.set(k, (targets.get(k) || 0) + 1)
+      })
+      setAtaStats((prev) => {
+        const stats = { ...(prev || {}) }
+        const y = { ...(stats[year] || {}) }
+        Object.keys(y).forEach((ata) => {
+          if (!Array.isArray(y[ata])) return
+          y[ata] = y[ata].filter((s) => {
+            const k = keyOf(s)
+            const n = targets.get(k) || 0
+            if (n > 0) {
+              targets.set(k, n - 1)
+              return false
+            }
+            return true
+          })
+          if (!y[ata].length) delete y[ata]
+        })
+        stats[year] = y
+        return stats
+      })
+    },
+    [chargeHistory]
+  )
 
   const resetData = useCallback(() => {
     setTasks([])
