@@ -289,7 +289,7 @@ export default function MaCharge() {
   const openPrimeForm = () => {
     setPrimeForm({
       date: charge?.date || new Date().toISOString().slice(0, 10),
-      aircraft: charge?.aircraft || activeProfile?.aircraft || '',
+      aircraft: 'F-',
       trfx: '',
       visitType: '',
       description: '',
