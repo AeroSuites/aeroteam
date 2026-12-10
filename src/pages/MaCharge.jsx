@@ -68,6 +68,13 @@ const shortDate = (iso) => {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || '')
 }
 
+const monthLabelOf = (key) => {
+  const d = new Date(`${key}-01T12:00:00`)
+  return isNaN(d)
+    ? key
+    : d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+}
+
 const statusPill = (status) =>
   status === 'ACTV'
     ? 'bg-green-100 text-green-700'
@@ -237,6 +244,7 @@ export default function MaCharge() {
       workArea: t.workArea || '',
       visitType: '',
     })
+    openPrimeMonth(c.date)
   }
 
   const requestPrime = (t) => requestPrimeFrom(charge, t)
@@ -277,11 +285,34 @@ export default function MaCharge() {
     [toiletPrimes, primeYear]
   )
 
-  const primePdfArgs = {
-    agentName: activeProfile?.name || '',
-    matricule: activeProfile?.identifiant || activeProfile?.code || '',
-    requests: primeList,
-    year: primeYear,
+  const [openPrimeMonths, setOpenPrimeMonths] = useState(() => {
+    const d = new Date()
+    return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`]
+  })
+
+  const primeMonths = useMemo(() => {
+    const map = new Map()
+    ;(primeList || []).forEach((r) => {
+      const key = String(r.date || '').slice(0, 7)
+      if (!key) return
+      if (!map.has(key)) map.set(key, [])
+      map.get(key).push(r)
+    })
+    return [...map.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([key, items]) => ({ key, label: monthLabelOf(key), items }))
+  }, [primeList])
+
+  const togglePrimeMonth = (key) => {
+    setOpenPrimeMonths((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    )
+  }
+
+  const openPrimeMonth = (date) => {
+    const key = String(date || '').slice(0, 7)
+    if (!key) return
+    setOpenPrimeMonths((prev) => (prev.includes(key) ? prev : [...prev, key]))
   }
 
   const [primeForm, setPrimeForm] = useState(null)
@@ -320,6 +351,7 @@ export default function MaCharge() {
         manual: true,
       })
     }
+    openPrimeMonth(date)
     if (date.length >= 4) setPrimeYear(date.slice(0, 4))
     setPrimeForm(null)
   }
@@ -594,9 +626,9 @@ export default function MaCharge() {
             <Toilet className="h-4 w-4 text-sky-600" /> Toilet prime — MTCC
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Requests recorded from your workload lines or added manually. The MTCC form is
-            generated automatically with your name, matricule and the requests of the
-            selected year.
+            Requests recorded from your workload lines or added manually. Each month has
+            its own MTCC form (PDF / print) — kept and downloadable even after the month
+            has passed.
           </p>
         </div>
         <label className="text-xs text-slate-500 flex items-center gap-2">
@@ -629,20 +661,6 @@ export default function MaCharge() {
             >
               <Plus className="h-3.5 w-3.5" /> Add prime
             </button>
-            <button
-              onClick={() => downloadToiletPrimePdf(primePdfArgs)}
-              disabled={!primeList.length}
-              className="inline-flex items-center gap-1.5 bg-[#003165] hover:bg-[#14438b] disabled:opacity-40 text-white text-xs font-semibold rounded-md px-3 py-2"
-            >
-              <Download className="h-3.5 w-3.5" /> Download PDF
-            </button>
-            <button
-              onClick={() => printToiletPrimePdf(primePdfArgs)}
-              disabled={!primeList.length}
-              className="inline-flex items-center gap-1.5 border border-[#003165] text-[#003165] hover:bg-[#003165]/5 disabled:opacity-40 text-xs font-semibold rounded-md px-3 py-2"
-            >
-              <Printer className="h-3.5 w-3.5" /> Print
-            </button>
           </div>
         </div>
         {primeList.length === 0 ? (
@@ -651,44 +669,101 @@ export default function MaCharge() {
             the "Add prime" button.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100 border border-slate-100 rounded-lg">
-            {primeList.map((r) => (
-              <li
-                key={r.id}
-                className="px-3 py-2 flex flex-wrap items-center gap-2 text-xs text-slate-600"
-              >
-                <span className="shrink-0 font-mono font-bold text-slate-800">
-                  {r.aircraft || '—'}
-                </span>
-                {r.taskBarcode && (
-                  <TrfxLink
-                    value={r.taskBarcode}
-                    className="shrink-0 font-mono text-[10px] font-bold text-sky-700"
-                  />
-                )}
-                <span className="shrink-0 font-semibold text-slate-700 w-20">
-                  {shortDate(r.date)}
-                </span>
-                <input
-                  value={r.visitType || ''}
-                  onChange={(e) => updateToiletPrime(r.id, { visitType: e.target.value })}
-                  placeholder="Visit type"
-                  className="w-28 border border-slate-200 rounded px-1.5 py-0.5 text-[11px]"
-                  title="Type de visite printed on the form"
-                />
-                <span className="flex-1 min-w-[180px] truncate" title={r.description}>
-                  {r.description}
-                </span>
-                <button
-                  onClick={() => removeToiletPrime(r.id)}
-                  className="text-slate-300 hover:text-red-600 shrink-0"
-                  title="Remove request"
+          <div className="space-y-2">
+            {primeMonths.map(({ key, label, items }) => {
+              const open = openPrimeMonths.includes(key)
+              const args = {
+                agentName: activeProfile?.name || '',
+                matricule: activeProfile?.identifiant || activeProfile?.code || '',
+                requests: items,
+                period: label,
+              }
+              return (
+                <div
+                  key={key}
+                  className="border border-slate-200 rounded-lg overflow-hidden"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </li>
-            ))}
-          </ul>
+                  <div className="flex items-center gap-2 px-3 py-2 bg-slate-50">
+                    <button
+                      onClick={() => togglePrimeMonth(key)}
+                      className="flex-1 min-w-0 flex items-center gap-2 text-left"
+                    >
+                      {open ? (
+                        <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+                      )}
+                      <span className="font-semibold text-sm text-slate-700 truncate">
+                        {label}
+                      </span>
+                      <span className="text-xs text-slate-400 shrink-0">
+                        ({items.length})
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => downloadToiletPrimePdf(args)}
+                      className="inline-flex items-center gap-1 bg-[#003165] hover:bg-[#14438b] text-white text-[11px] font-semibold rounded-md px-2 py-1"
+                      title={`Download ${label}`}
+                    >
+                      <Download className="h-3.5 w-3.5" /> PDF
+                    </button>
+                    <button
+                      onClick={() => printToiletPrimePdf(args)}
+                      className="inline-flex items-center gap-1 border border-[#003165] text-[#003165] hover:bg-[#003165]/5 text-[11px] font-semibold rounded-md px-2 py-1"
+                      title={`Print ${label}`}
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  {open && (
+                    <ul className="divide-y divide-slate-100">
+                      {items.map((r) => (
+                        <li
+                          key={r.id}
+                          className="px-3 py-2 flex flex-wrap items-center gap-2 text-xs text-slate-600"
+                        >
+                          <span className="shrink-0 font-mono font-bold text-slate-800">
+                            {r.aircraft || '—'}
+                          </span>
+                          {r.taskBarcode && (
+                            <TrfxLink
+                              value={r.taskBarcode}
+                              className="shrink-0 font-mono text-[10px] font-bold text-sky-700"
+                            />
+                          )}
+                          <span className="shrink-0 font-semibold text-slate-700 w-20">
+                            {shortDate(r.date)}
+                          </span>
+                          <input
+                            value={r.visitType || ''}
+                            onChange={(e) =>
+                              updateToiletPrime(r.id, { visitType: e.target.value })
+                            }
+                            placeholder="Visit type"
+                            className="w-28 border border-slate-200 rounded px-1.5 py-0.5 text-[11px]"
+                            title="Type de visite printed on the form"
+                          />
+                          <span
+                            className="flex-1 min-w-[180px] truncate"
+                            title={r.description}
+                          >
+                            {r.description}
+                          </span>
+                          <button
+                            onClick={() => removeToiletPrime(r.id)}
+                            className="text-slate-300 hover:text-red-600 shrink-0"
+                            title="Remove request"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         )}
       </div>
 

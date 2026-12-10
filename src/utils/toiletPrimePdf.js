@@ -15,7 +15,7 @@ const fitText = (doc, text, maxW) => {
   return `${cut}…`
 }
 
-export function generateToiletPrimePdf({ agentName, matricule, requests }) {
+export function generateToiletPrimePdf({ agentName, matricule, requests, period }) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const M = 12
   const W = 210 - M * 2
@@ -41,6 +41,11 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
     doc.text('MTCC', M + W, y + 6, { align: 'right' })
     doc.setFontSize(10.5)
     doc.text('PRIME TOILETTE "ACTIVITE HANGAR"', M + W, y + 14, { align: 'right' })
+    if (period) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8)
+      doc.text(String(period), M + W, y + 18.5, { align: 'right' })
+    }
     y += 22
 
     const infoH = 14
@@ -136,7 +141,10 @@ export function generateToiletPrimePdf({ agentName, matricule, requests }) {
 export function downloadToiletPrimePdf(args) {
   const doc = generateToiletPrimePdf(args)
   const safe = String(args.agentName || 'agent').replace(/[^a-z0-9]+/gi, '-')
-  doc.save(`MTCC-Prime-Toilette-${safe}-${args.year || ''}.pdf`)
+  const suffix = args.period
+    ? String(args.period).replace(/[^a-z0-9]+/gi, '-')
+    : args.year || ''
+  doc.save(`MTCC-Prime-Toilette-${safe}-${suffix}.pdf`)
 }
 
 export function printToiletPrimePdf(args) {
@@ -145,7 +153,10 @@ export function printToiletPrimePdf(args) {
   const win = window.open(url, '_blank')
   if (!win) {
     const safe = String(args.agentName || 'agent').replace(/[^a-z0-9]+/gi, '-')
-    doc.save(`MTCC-Prime-Toilette-${safe}-${args.year || ''}.pdf`)
+    const suffix = args.period
+      ? String(args.period).replace(/[^a-z0-9]+/gi, '-')
+      : args.year || ''
+    doc.save(`MTCC-Prime-Toilette-${safe}-${suffix}.pdf`)
     return
   }
   try {
