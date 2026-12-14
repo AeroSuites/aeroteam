@@ -341,14 +341,14 @@ export function makeId(prefix = '') {
 }
 
 export function dedupeAndMerge(prev, newTasks) {
-  const existingSeqs = new Set(prev.map((t) => t.seq).filter((s) => s !== undefined && s !== ''))
+  // Dédoublonnage par contenu (n° + description + bloc + sous-tâche) et non
+  // par n° seul : deux Workpackage Reports peuvent réutiliser le même n° pour
+  // des tâches différentes (ex. seq 119 d'un ancien fichier).
+  const existingKeys = new Set(prev.map(taskContentKey))
   const existingIds = new Set(prev.map((t) => t.id))
   const fresh = newTasks
     .filter((t) => !existingIds.has(t.id))
-    .filter((t) => {
-      if (t.seq === undefined || t.seq === '') return true
-      return !existingSeqs.has(t.seq)
-    })
+    .filter((t) => !existingKeys.has(taskContentKey(t)))
     .map((t) => ({
       ...t,
       id: t.id || makeId('task'),

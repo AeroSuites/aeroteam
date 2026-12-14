@@ -267,28 +267,17 @@ export default function ImportExcel() {
     // (le choix se fait avant l'import, sans pop-up).
     // Lignes déjà présentes dans Next shift prep : ne pas les réimporter
     // (sinon doublon dans Tasks après un second import du même fichier).
-    const prepSeqs = new Set(
-      (prepTasks || [])
-        .filter((t) => t.seq !== undefined && t.seq !== '')
-        .map((t) => String(t.seq))
-    )
     const prepKeys = new Set((prepTasks || []).map(taskContentKey))
-    const inPrep = (t) =>
-      (t.seq !== undefined && t.seq !== '' && prepSeqs.has(String(t.seq))) ||
-      prepKeys.has(taskContentKey(t))
+    const inPrep = (t) => prepKeys.has(taskContentKey(t))
 
     const listToAdd = list.filter((t) => !inPrep(t))
     addTasks(listToAdd)
     let completeAdded = 0
     if (includeCompleteCheck && completeLines.length > 0) {
-      const bySeq = new Map()
-      tasks.forEach((t) => {
-        if (t.seq !== undefined && t.seq !== '') bySeq.set(String(t.seq), t)
-      })
-      const prepBySeq = new Map()
+      const byKey = new Map()
+      tasks.forEach((t) => byKey.set(taskContentKey(t), t))
       const prepByKey = new Map()
       ;(prepTasks || []).forEach((t) => {
-        if (t.seq !== undefined && t.seq !== '') prepBySeq.set(String(t.seq), t)
         const k = taskContentKey(t)
         if (!prepByKey.has(k)) prepByKey.set(k, t)
       })
@@ -296,14 +285,12 @@ export default function ImportExcel() {
       const toUpdate = []
       const prepToComplete = new Set()
       completeLines.forEach((t) => {
-        const existing = t.seq !== undefined && t.seq !== '' ? bySeq.get(String(t.seq)) : null
+        const existing = byKey.get(taskContentKey(t))
         if (existing) {
           if (existing.mtxStatus !== 'COMPLETE') toUpdate.push(existing.id)
           return
         }
-        const prep =
-          (t.seq !== undefined && t.seq !== '' ? prepBySeq.get(String(t.seq)) : null) ||
-          prepByKey.get(taskContentKey(t))
+        const prep = prepByKey.get(taskContentKey(t))
         if (prep) {
           if (prep.mtxStatus !== 'COMPLETE') prepToComplete.add(prep.id)
           return

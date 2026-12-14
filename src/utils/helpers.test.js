@@ -78,15 +78,33 @@ describe('dedupeAndMerge', () => {
     expect(result[0].description).toBe('existant')
   })
 
-  it('ignore les doublons par seq déjà présents dans la liste', () => {
+  it('ignore les doublons de même contenu et garde un n° réutilisé pour une autre tâche', () => {
     const result = dedupeAndMerge(
-      [{ id: 'old-1', seq: '5', description: 'déjà présent' }],
       [
-        { seq: '5', description: 'doublon seq' },
+        {
+          id: 'old-1',
+          seq: '5',
+          description: 'déjà présent',
+          taskType: 'JIC',
+          workArea: 'ZL1',
+        },
+      ],
+      [
+        { seq: '5', description: 'déjà présent', taskType: 'JIC', workArea: 'ZL1' },
+        {
+          seq: '5',
+          description: 'autre tâche même n°',
+          taskType: 'CORR',
+          workArea: 'Other',
+        },
         { seq: '', description: 'sans seq' },
       ]
     )
-    expect(result.map((t) => t.description)).toEqual(['déjà présent', 'sans seq'])
+    expect(result.map((t) => t.description)).toEqual([
+      'déjà présent',
+      'autre tâche même n°',
+      'sans seq',
+    ])
   })
 
   it('génère un id manquant', () => {
