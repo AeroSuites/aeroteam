@@ -50,7 +50,7 @@ export function downloadCalendarJpeg({ year, schedule }) {
   const cellW = 30
   const cellH = 30
   const gap = 2
-  const monthRowH = 22 + cellH + 12
+  const monthRowH = 26 + cellH + 12
   const titleH = 54
   const legendH = 40
   const width = margin * 2 + labelW + 31 * (cellW + gap)
@@ -106,7 +106,7 @@ export function downloadCalendarJpeg({ year, schedule }) {
     ctx.fillStyle = '#475569'
     ctx.font = 'bold 11px sans-serif'
     ctx.textAlign = 'left'
-    ctx.fillText(MONTHS[m], margin, y + 12)
+    ctx.fillText(MONTHS[m], margin, y + 14)
 
     const x0 = margin + labelW
     for (let day = 1; day <= days; day += 1) {
@@ -114,15 +114,15 @@ export function downloadCalendarJpeg({ year, schedule }) {
       const d = new Date(year, m, day)
       const dow = d.getDay()
       if (day === 1 || dow === 1) {
-        ctx.fillStyle = '#64748b'
-        ctx.font = 'bold 8px sans-serif'
+        ctx.fillStyle = '#334155'
+        ctx.font = 'bold 11px sans-serif'
         ctx.textAlign = 'center'
-        ctx.fillText(`S${isoWeek(d)}`, x + cellW / 2, y + 4)
+        ctx.fillText(`S${isoWeek(d)}`, x + cellW / 2, y + 6)
       }
       ctx.fillStyle = '#94a3b8'
       ctx.font = 'bold 9px sans-serif'
       ctx.textAlign = 'center'
-      ctx.fillText(WEEKDAY_LETTER[dow], x + cellW / 2, y + 14)
+      ctx.fillText(WEEKDAY_LETTER[dow], x + cellW / 2, y + 17)
     }
 
     for (let day = 1; day <= days; day += 1) {
@@ -131,7 +131,7 @@ export function downloadCalendarJpeg({ year, schedule }) {
       const code = (schedule || {})[iso] || ''
       const weekend = [0, 6].includes(new Date(year, m, day).getDay())
       const c = code ? COLORS[code] || EMPTY : weekend ? WEEKEND : EMPTY
-      const top = y + 22
+      const top = y + 26
       ctx.fillStyle = c.bg
       ctx.fillRect(x, top, cellW, cellH)
       ctx.strokeStyle = c.border

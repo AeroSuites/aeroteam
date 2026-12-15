@@ -196,14 +196,14 @@ export default function WorkCalendar() {
                         {Array.from({ length: 31 }).map((_, idx) => {
                           const day = idx + 1
                           if (day > days) {
-                            return <span key={`wk-${idx}`} className="w-7 h-3 shrink-0" />
+                            return <span key={`wk-${idx}`} className="w-7 h-4 shrink-0" />
                           }
                           const d = new Date(calYear, m, day)
                           const showWeek = day === 1 || d.getDay() === 1
                           return (
                             <span
                               key={`wk-${idx}`}
-                              className="w-7 h-3 shrink-0 text-center text-[7px] font-bold text-slate-500 leading-none"
+                              className="w-7 h-4 shrink-0 text-center text-[9px] font-bold text-slate-600 leading-none"
                             >
                               {showWeek ? `S${isoWeek(d)}` : ''}
                             </span>
@@ -241,13 +241,14 @@ export default function WorkCalendar() {
                             <button
                               key={iso}
                               onClick={() => applyCalDay(iso, code)}
+                              style={isToday ? { boxShadow: 'inset 0 0 0 2px #ff0000' } : undefined}
                               className={`w-7 h-8 shrink-0 rounded border flex flex-col items-center justify-center leading-none ${
                                 code
                                   ? SCHED_CLS[code]
                                   : weekend
                                   ? 'bg-slate-200 text-slate-400 border-slate-200 hover:bg-slate-300/70'
                                   : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                              } ${isToday ? 'ring-2 ring-[#ff0000] ring-offset-1 relative z-10' : ''}`}
+                              }`}
                               title={`${iso}${code ? ` · ${code}` : ''}${
                                 isToday ? ' · today' : ''
                               }`}
