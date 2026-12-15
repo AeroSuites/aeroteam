@@ -61,10 +61,20 @@ const WEEKDAY_LETTER = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
 const isoDay = (y, m, d) =>
   `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 
+const isoWeek = (date) => {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
+  const day = d.getUTCDay() || 7
+  d.setUTCDate(d.getUTCDate() + 4 - day)
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1))
+  return Math.ceil(((d - yearStart) / 86400000 + 1) / 7)
+}
+
 export default function WorkCalendar() {
   const { workSchedule, setWorkScheduleDay, clearWorkScheduleYear } = useApp()
   const [calYear, setCalYear] = useState(() => new Date().getFullYear())
   const [calCode, setCalCode] = useState('M')
+  const nowDate = new Date()
+  const todayIso = isoDay(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate())
 
   const scheduleYearCounts = useMemo(() => {
     const prefix = `${calYear}-`
@@ -89,7 +99,8 @@ export default function WorkCalendar() {
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">Work calendar</h1>
         <p className="text-slate-600 mt-1">
           Plan your shifts and leave for the year. Choose a code, then tap the days — tap
-          the same code on a day to remove it (or use Clear). Your schedule is saved
+          the same code on a day to remove it (or use Clear). Week numbers are shown above
+          each Monday (S…), and today is outlined in red. Your schedule is saved
           automatically in your profile.
         </p>
       </div>
@@ -185,6 +196,24 @@ export default function WorkCalendar() {
                         {Array.from({ length: 31 }).map((_, idx) => {
                           const day = idx + 1
                           if (day > days) {
+                            return <span key={`wk-${idx}`} className="w-7 h-3 shrink-0" />
+                          }
+                          const d = new Date(calYear, m, day)
+                          const showWeek = day === 1 || d.getDay() === 1
+                          return (
+                            <span
+                              key={`wk-${idx}`}
+                              className="w-7 h-3 shrink-0 text-center text-[7px] font-bold text-slate-500 leading-none"
+                            >
+                              {showWeek ? `S${isoWeek(d)}` : ''}
+                            </span>
+                          )
+                        })}
+                      </div>
+                      <div className="flex gap-0.5">
+                        {Array.from({ length: 31 }).map((_, idx) => {
+                          const day = idx + 1
+                          if (day > days) {
                             return <span key={`wd-${idx}`} className="w-7 h-3 shrink-0" />
                           }
                           const dow = new Date(calYear, m, day).getDay()
@@ -207,6 +236,7 @@ export default function WorkCalendar() {
                           const iso = isoDay(calYear, m, day)
                           const code = workSchedule[iso] || ''
                           const weekend = [0, 6].includes(new Date(calYear, m, day).getDay())
+                          const isToday = iso === todayIso
                           return (
                             <button
                               key={iso}
@@ -217,10 +247,18 @@ export default function WorkCalendar() {
                                   : weekend
                                   ? 'bg-slate-200 text-slate-400 border-slate-200 hover:bg-slate-300/70'
                                   : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                              } ${isToday ? 'ring-2 ring-[#ff0000] ring-offset-1 relative z-10' : ''}`}
+                              title={`${iso}${code ? ` · ${code}` : ''}${
+                                isToday ? ' · today' : ''
                               }`}
-                              title={`${iso}${code ? ` · ${code}` : ''}`}
                             >
-                              <span className="text-[9px] font-semibold">{day}</span>
+                              <span
+                                className={`text-[9px] font-semibold ${
+                                  isToday ? 'text-[#ff0000] font-bold' : ''
+                                }`}
+                              >
+                                {day}
+                              </span>
                               <span className="text-[8px] font-bold">
                                 {code && code !== 'R' ? code : '\u00A0'}
                               </span>

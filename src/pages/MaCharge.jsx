@@ -13,8 +13,6 @@ import {
 import {
   CheckCircle2,
   RotateCcw,
-  Pause,
-  Play,
   FileText,
   ListChecks,
   X,
@@ -1114,49 +1112,20 @@ export default function MaCharge() {
                             <StickyNote className="h-3.5 w-3.5" />
                           </button>
                         )}
-                        <span className="shrink-0 flex items-center gap-1">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusPill(
-                              t.mtxStatus
-                            )}`}
-                          >
-                            {t.mtxStatus || '—'}
-                          </span>
-                          {t.mtxStatus !== 'COMPLETE' ? (
-                            <button
-                              onClick={() => updateChargeTask(t.id, { mtxStatus: 'COMPLETE' })}
-                              className="text-slate-300 hover:text-green-600"
-                              title="Mark COMPLETE"
-                            >
-                              <CheckCircle2 className="h-4 w-4" />
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => updateChargeTask(t.id, { mtxStatus: 'ACTV' })}
-                              className="text-slate-300 hover:text-sky-600"
-                              title="Restore ACTV"
-                            >
-                              <RotateCcw className="h-4 w-4" />
-                            </button>
-                          )}
-                          {t.mtxStatus !== 'PAUSE' ? (
-                            <button
-                              onClick={() => updateChargeTask(t.id, { mtxStatus: 'PAUSE' })}
-                              className="text-slate-300 hover:text-amber-600"
-                              title="Set to PAUSE"
-                            >
-                              <Pause className="h-4 w-4" />
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => updateChargeTask(t.id, { mtxStatus: 'ACTV' })}
-                              className="text-slate-300 hover:text-green-600"
-                              title="Resume (ACTV)"
-                            >
-                              <Play className="h-4 w-4" />
-                            </button>
-                          )}
-                        </span>
+                        <select
+                          value={t.mtxStatus || 'ACTV'}
+                          onChange={(e) =>
+                            updateChargeTask(t.id, { mtxStatus: e.target.value })
+                          }
+                          className={`shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer outline-none appearance-none text-center ${statusPill(
+                            t.mtxStatus
+                          )}`}
+                          title="Change status (ACTV / COMPLETE / PAUSE)"
+                        >
+                          <option value="ACTV">ACTV</option>
+                          <option value="COMPLETE">COMPLETE</option>
+                          <option value="PAUSE">PAUSE</option>
+                        </select>
                         </div>
                         {openNoteId === t.id && (
                           <div className="px-3 pb-3">
