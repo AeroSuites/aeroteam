@@ -1112,20 +1112,24 @@ export default function MaCharge() {
                             <StickyNote className="h-3.5 w-3.5" />
                           </button>
                         )}
-                        <select
-                          value={t.mtxStatus || 'ACTV'}
-                          onChange={(e) =>
-                            updateChargeTask(t.id, { mtxStatus: e.target.value })
-                          }
-                          className={`shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer outline-none appearance-none text-center ${statusPill(
+                        <button
+                          onClick={() => {
+                            const cur = t.mtxStatus || ''
+                            const next =
+                              cur === 'ACTV'
+                                ? 'COMPLETE'
+                                : cur === 'COMPLETE'
+                                ? 'PAUSE'
+                                : 'ACTV'
+                            updateChargeTask(t.id, { mtxStatus: next })
+                          }}
+                          className={`shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer ${statusPill(
                             t.mtxStatus
                           )}`}
-                          title="Change status (ACTV / COMPLETE / PAUSE)"
+                          title="Click to switch status: ACTV → COMPLETE → PAUSE → ACTV"
                         >
-                          <option value="ACTV">ACTV</option>
-                          <option value="COMPLETE">COMPLETE</option>
-                          <option value="PAUSE">PAUSE</option>
-                        </select>
+                          {t.mtxStatus || 'ACTV'}
+                        </button>
                         </div>
                         {openNoteId === t.id && (
                           <div className="px-3 pb-3">
