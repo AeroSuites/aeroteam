@@ -6,8 +6,23 @@ import NoteCell from '../components/NoteCell'
 import ConsignesAvions from '../components/ConsignesAvions'
 import TrfxLink from '../components/TrfxLink'
 import { getCategoryColor, getZoneColor, getCategoryLabel, assignmentTeams, isAssignedTo, priorityToken, priorityTokens, cleanTaskText, consigneDay, logicalToday, TEAM_COLORS, PRIMES_ENABLED } from '../utils/helpers'
-import { Users, ClipboardList, Undo2, ChevronDown, ChevronRight, Wand2, Trash2, Lock, LockOpen, X, Send, FileText, ListChecks, Plus, Pencil, Star, BookUser, Upload, Search, Eraser, ArrowRightLeft } from 'lucide-react'
+import { Users, ClipboardList, Undo2, ChevronDown, ChevronRight, Wand2, Trash2, Lock, LockOpen, X, Send, FileText, ListChecks, Plus, Pencil, Star, BookUser, Upload, Search, Eraser, ArrowRightLeft, CheckCircle2 } from 'lucide-react'
+import * as profileStore from '../lib/profileStore'
 import SendChargeToAgent from '../components/SendChargeToAgent'
+
+// Nom normalisé (majuscules, sans accents, tokens triés) pour comparer un
+// membre à un compte AeroTeam (ex. « FARID Ayad » = « Ayad Farid »).
+const normName = (s) =>
+  String(s || '')
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+    .sort()
+    .join(' ')
 
 const DAY_NAMES = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI']
 
@@ -45,6 +60,25 @@ export default function TeamsAssignment() {
   const [memberPickerFor, setMemberPickerFor] = useState(null)
   const [openAddMember, setOpenAddMember] = useState([])
   const [addMemberSearch, setAddMemberSearch] = useState({})
+  // Comptes AeroTeam (profils valides) : coche sur les membres permanents qui en ont un
+  const [accountKeys, setAccountKeys] = useState(null)
+  useEffect(() => {
+    let alive = true
+    profileStore
+      .listProfilesPublic()
+      .then((res) => {
+        if (alive && res?.ok) {
+          setAccountKeys(
+            new Set((res.profiles || []).map((p) => normName(p.name)).filter(Boolean))
+          )
+        }
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+  const hasAccount = (m) => !!accountKeys && accountKeys.has(normName(m))
   // Déplacement d'une ligne : bloc / sous-tâche
   const [moveTaskId, setMoveTaskId] = useState(null)
   const [moveBlk, setMoveBlk] = useState('')
@@ -931,6 +965,11 @@ export default function TeamsAssignment() {
                     >
                       {isLeader && <Star className="h-3 w-3 fill-white" />}
                       {m}
+                      {memberTab === 'permanent' && hasAccount(m) && (
+                        <span title="Has an AeroTeam account" className="inline-flex">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        </span>
+                      )}
                       <button
                         onClick={() => removeMember(m)}
                         className={isLeader ? 'text-white/70 hover:text-white' : 'text-slate-400 hover:text-red-600'}
@@ -1006,6 +1045,11 @@ export default function TeamsAssignment() {
                             }
                           >
                             {m}
+                            {memberTab === 'permanent' && hasAccount(m) && (
+                              <span title="Has an AeroTeam account" className="inline-flex ml-1 align-middle">
+                                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                              </span>
+                            )}
                           </button>
                         )
                       })}
@@ -1869,6 +1913,11 @@ export default function TeamsAssignment() {
                         className="h-4 w-4 accent-sky-600"
                       />
                       {m}
+                      {memberTab === 'permanent' && hasAccount(m) && (
+                        <span title="Has an AeroTeam account" className="inline-flex">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        </span>
+                      )}
                     </label>
                   ))}
                   {availableMembers.length > 0 && visibleMembers.length === 0 && (
