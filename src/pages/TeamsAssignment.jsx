@@ -61,15 +61,15 @@ export default function TeamsAssignment() {
   const [openAddMember, setOpenAddMember] = useState([])
   const [addMemberSearch, setAddMemberSearch] = useState({})
   // Comptes AeroTeam (profils valides) : coche sur les membres permanents qui en ont un
-  const [accountKeys, setAccountKeys] = useState(null)
+  const [accountNames, setAccountNames] = useState([])
   useEffect(() => {
     let alive = true
     profileStore
       .listProfilesPublic()
       .then((res) => {
         if (alive && res?.ok) {
-          setAccountKeys(
-            new Set((res.profiles || []).map((p) => normName(p.name)).filter(Boolean))
+          setAccountNames(
+            (res.profiles || []).map((p) => normName(p.name)).filter(Boolean)
           )
         }
       })
@@ -78,7 +78,23 @@ export default function TeamsAssignment() {
       alive = false
     }
   }, [])
-  const hasAccount = (m) => !!accountKeys && accountKeys.has(normName(m))
+  // Correspondance tolérante : le nom du compte doit être entièrement retrouvé
+  // dans le nom du membre (ordre libre, accents/casse ignorés, qualificatifs ou
+  // initiales en plus côté membre acceptés : « LACHAUD A. » = « Arthur Lachaud »).
+  const hasAccount = (m) => {
+    const mk = normName(m)
+    if (!mk || !accountNames.length) return false
+    const mt = mk.split(' ')
+    return accountNames.some((an) => {
+      if (an === mk) return true
+      const at = an.split(' ')
+      return at.every(
+        (tok) =>
+          mt.includes(tok) ||
+          (tok.length > 1 && mt.some((t) => t.length === 1 && tok.startsWith(t)))
+      )
+    })
+  }
   // Déplacement d'une ligne : bloc / sous-tâche
   const [moveTaskId, setMoveTaskId] = useState(null)
   const [moveBlk, setMoveBlk] = useState('')
