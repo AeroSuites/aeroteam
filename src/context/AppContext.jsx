@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import * as profileStore from '../lib/profileStore'
-import { taskContentKey, fixMojibake, TEAM_COLORS, logicalToday } from '../utils/helpers'
+import { taskContentKey, fixMojibake, TEAM_COLORS, logicalToday, makeId } from '../utils/helpers'
 import { taskActions } from './tasks'
 import { teamActions } from './teams'
 import { prepActions } from './preparation'
@@ -1032,6 +1032,69 @@ export function AppProvider({ children }) {
     })
   }, [])
 
+  // Récupération d'une insertion « pochette » depuis une consigne : crée une
+  // équipe par pochette avec ses lignes affectées (tâches retrouvées par
+  // contenu ou recréées), prêtes à recevoir les agents.
+  const createTeamsFromPockets = useCallback(
+    (pocketList) => {
+      let nextTasks = [...(tasks || [])]
+      const byKey = new Map(nextTasks.map((t) => [taskContentKey(t), t]))
+      let nextTeams = [...(teams || [])]
+      const nextAssignments = { ...(assignments || {}) }
+      let created = 0
+      let reused = 0
+      let assigned = 0
+      ;(pocketList || []).forEach((p) => {
+        const name = String(p?.name || '').trim()
+        if (!name) return
+        const taskIds = []
+        ;(p.tasks || []).forEach((t) => {
+          if (!t || !t.description) return
+          const key = taskContentKey(t)
+          let found = byKey.get(key)
+          if (!found) {
+            found = { ...t, id: makeId('task') }
+            nextTasks.push(found)
+            byKey.set(key, found)
+          }
+          taskIds.push(found.id)
+        })
+        let team = nextTeams.find(
+          (tm) => String(tm.name || '').trim().toLowerCase() === name.toLowerCase()
+        )
+        if (team) {
+          reused += 1
+        } else {
+          team = {
+            id: makeId('team'),
+            name,
+            members: [],
+            color: TEAM_COLORS[nextTeams.length % TEAM_COLORS.length],
+            locked: false,
+          }
+          nextTeams.push(team)
+          created += 1
+        }
+        taskIds.forEach((id) => {
+          const cur = Array.isArray(nextAssignments[id])
+            ? nextAssignments[id]
+            : nextAssignments[id]
+            ? [nextAssignments[id]]
+            : []
+          if (!cur.includes(team.id)) {
+            nextAssignments[id] = [...cur, team.id]
+            assigned += 1
+          }
+        })
+      })
+      setTasks(nextTasks)
+      setTeams(nextTeams)
+      setAssignments(nextAssignments)
+      return { created, reused, assigned }
+    },
+    [tasks, teams, assignments]
+  )
+
   const removeChargeHistoryEntry = useCallback(
     (index) => {
       const entry = Array.isArray(chargeHistory) ? chargeHistory[index] : null
@@ -1200,6 +1263,7 @@ const value = {
     clearDayMembers, removeMember, resetData, restoreSession,
       addPrepTasks, removePrepTask, removePrepTasksByBlock, removePrepTasksByZone, removePrepTasksByIds, updatePrepTask, updatePrepTasks, clearPrepTasks,
     addPocket, renamePocket, addTasksToPocket, removeTasksFromPocket, removePocket,
+    createTeamsFromPockets,
     addNote, updateNote, removeNote,
     addPrimeRequest, updatePrimeRequest, removePrimeRequest, clearPrimeRequests,
   }

@@ -42,7 +42,16 @@ export const ALLOWED_TAGS = [
   'blockquote',
   'a',
 ]
-export const ALLOWED_ATTR = ['style', 'href', 'target', 'rel', 'size', 'color', 'face']
+export const ALLOWED_ATTR = [
+  'style',
+  'href',
+  'target',
+  'rel',
+  'size',
+  'color',
+  'face',
+  'data-aeroteam-pockets',
+]
 
 const EMOJIS = [
   '👍', '✅', '❌', '⚠️', '🚨', '🔧', '🔩', '✈️', '🛠️', '📎',

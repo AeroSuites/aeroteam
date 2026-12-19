@@ -21,7 +21,34 @@ import {
   Plane,
   ChevronDown,
   ChevronRight,
+  Users,
 } from 'lucide-react'
+
+const utf8ToBase64 = (s) => {
+  const bytes = new TextEncoder().encode(s)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i])
+  return btoa(bin)
+}
+
+const base64ToUtf8 = (b64) => {
+  const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i)
+  return new TextDecoder().decode(bytes)
+}
+
+const parsePocketsFromHtml = (html) => {
+  try {
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html')
+    const el = doc.querySelector('[data-aeroteam-pockets]')
+    if (!el) return null
+    const data = JSON.parse(base64ToUtf8(el.getAttribute('data-aeroteam-pockets') || ''))
+    return Array.isArray(data?.pockets) ? data.pockets : null
+  } catch {
+    return null
+  }
+}
 
 // Charte Air France — bleus identitaires (+ rouge en touche)
 const PALETTE = [
@@ -57,7 +84,9 @@ function currentWeekNumNow() {
 }
 
 export default function Consignes() {
-  const { activeProfile, code, isAdmin, pockets, prepTasks, tasks, teams, assignments } = useApp()
+  const { activeProfile, code, isAdmin, pockets, prepTasks, tasks, teams, assignments, createTeamsFromPockets } = useApp()
+  const [pocketImportFor, setPocketImportFor] = useState(null)
+  const [pocketImportMsg, setPocketImportMsg] = useState('')
   const [folders, setFolders] = useState(null)
   const [error, setError] = useState('')
   const [selectedDossierId, setSelectedDossierId] = useState(null)
@@ -151,8 +180,31 @@ export default function Consignes() {
       .map((id) => (pockets || []).find((p) => p.id === id))
       .filter(Boolean)
     if (!chosen.length) return
+    const payload = {
+      v: 1,
+      createdAt: new Date().toISOString(),
+      pockets: chosen.map((p) => ({
+        name: p.name,
+        tasks: pocketLines(p).map((t) => ({
+          seq: t.seq ?? '',
+          description: t.description || '',
+          taskType: t.taskType || '',
+          workArea: t.workArea || '',
+          taskBarcode: t.taskBarcode || '',
+          configSlot: t.configSlot || '',
+          skills: t.skills || '',
+          registration: t.registration || '',
+          scheduledHours: t.scheduledHours || '',
+          taskDescription: t.taskDescription || '',
+          taskSteps: t.taskSteps || '',
+        })),
+      })),
+    }
+    const marker = `<span data-aeroteam-pockets="${utf8ToBase64(
+      JSON.stringify(payload)
+    )}" style="display:none"></span>`
     const html =
-      '<p>&nbsp;</p><p><strong>To follow:</strong></p><p>&nbsp;</p>' +
+      '<p>&nbsp;</p><p><strong>À suivre :</strong></p><p>&nbsp;</p>' +
       chosen
       .map((p) => {
         const lines = pocketLines(p)
@@ -169,11 +221,14 @@ export default function Consignes() {
           '<p>&nbsp;</p>'
         )
       })
-      .join('')
+      .join('') +
+      marker
     setReplyHtml((prev) => `${prev || ''}${html}`)
-    // Met aussi à jour le texte brut (sert au bouton Envoyer)
+    // Met aussi à jour le texte brut (sert au bouton Envoyer) — le marqueur
+    // caché est exclu du texte brut.
+    const plain = html.replace(/<span data-aeroteam-pockets[^>]*><\/span>/i, '')
     setReplyText((prev) =>
-      `${prev || ''} ${html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}`.trim()
+      `${prev || ''} ${plain.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}`.trim()
     )
     setPocketPickerOpen(false)
     setPocketPick([])
@@ -195,7 +250,7 @@ export default function Consignes() {
   const insertTeamStatus = () => {
     const picked = teamsForStatus.filter((x) => teamPick[x.team.id])
     if (!picked.length) return
-    const raw = logicalToday().toLocaleDateString('en-GB', {
+    const raw = logicalToday().toLocaleDateString('fr-FR', {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -205,7 +260,7 @@ export default function Consignes() {
     const done = picked
       .map(
         ({ team }) =>
-          `<p><strong>${escapeHtml(team.name)}</strong>: ${escapeHtml(teamPick[team.id])}</p>`
+          `<p><strong>${escapeHtml(team.name)}</strong> : ${escapeHtml(teamPick[team.id])}</p>`
       )
       .join('')
     const remaining = teamsForStatus
@@ -215,7 +270,7 @@ export default function Consignes() {
     const html =
       `<p><strong>${escapeHtml(dateLabel)}</strong></p><p>&nbsp;</p>` +
       done +
-      (remaining ? `<p><strong>Remaining:</strong></p><ul>${remaining}</ul>` : '')
+      (remaining ? `<p><strong>Restant :</strong></p><ul>${remaining}</ul>` : '')
     setReplyHtml((prev) => `${prev || ''}${html}`)
     setReplyText((prev) =>
       `${prev || ''} ${html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}`.trim()
@@ -730,6 +785,7 @@ export default function Consignes() {
                   messages.map((m) => {
                     const mine = m.auteur_key && m.auteur_key === myKey
                     const canDelete = mine || isAdmin
+                    const pendingPockets = parsePocketsFromHtml(m.contenu_html)
                     return (
                       <div
                         key={m.id}
@@ -836,6 +892,29 @@ export default function Consignes() {
                               ))}
                             </div>
                           )}
+                          {pendingPockets && pendingPockets.length > 0 && (
+                            <div className="mt-2">
+                              <button
+                                onClick={() => {
+                                  const res = createTeamsFromPockets(pendingPockets)
+                                  setPocketImportFor(m.id)
+                                  setPocketImportMsg(
+                                    `Équipes créées : ${res.created}${
+                                      res.reused ? ` · réutilisées : ${res.reused}` : ''
+                                    } · tâches affectées : ${res.assigned}. Ajoute les agents dans Teams & Assignment.`
+                                  )
+                                }}
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#003165] border border-[#003165]/40 hover:bg-[#003165]/5 rounded-full px-3 py-1"
+                                title="Crée automatiquement une équipe par pochette avec ses tâches dans Teams & Assignment"
+                              >
+                                <Users className="h-3.5 w-3.5" /> Créer les équipes depuis les pochettes (
+                                {pendingPockets.length})
+                              </button>
+                              {pocketImportFor === m.id && pocketImportMsg && (
+                                <p className="text-xs text-emerald-700 mt-1">{pocketImportMsg}</p>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     )
@@ -860,7 +939,7 @@ export default function Consignes() {
                       <div className="mt-2 bg-white border border-slate-200 rounded-lg p-3 max-w-xl">
                         <p className="text-xs text-slate-500 mb-2">
                           Check the teams and choose their status — the others will be listed under
-                          « Remaining »:
+                          « Restant »:
                         </p>
                         <div className="space-y-1 max-h-52 overflow-y-auto mb-2">
                           {teamsForStatus.map(({ team, count }) => {
@@ -878,7 +957,7 @@ export default function Consignes() {
                                       setTeamPick((prev) => {
                                         const next = { ...prev }
                                         if (next[team.id]) delete next[team.id]
-                                        else next[team.id] = 'Done'
+                                        else next[team.id] = 'Fait'
                                         return next
                                       })
                                     }
@@ -902,8 +981,8 @@ export default function Consignes() {
                                     }
                                     className="border border-slate-300 rounded-md px-2 py-1 text-xs bg-white shrink-0"
                                   >
-                                    <option value="Done">Done</option>
-                                    <option value="Partially done">Partially done</option>
+                                    <option value="Fait">Fait</option>
+                                    <option value="Partiellement fait">Partiellement fait</option>
                                   </select>
                                 )}
                               </div>
