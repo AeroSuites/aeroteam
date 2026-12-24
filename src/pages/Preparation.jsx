@@ -524,6 +524,7 @@ export default function Preparation() {
         autoTable(doc, {
           startY: y,
           pageBreak: 'auto',
+          rowPageBreak: 'avoid',
           margin: { left: margin, right: margin },
           head: [
             [

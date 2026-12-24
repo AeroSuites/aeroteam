@@ -179,6 +179,7 @@ export default function Dashboard() {
         autoTable(doc, {
           startY: y,
           pageBreak: 'auto',
+          rowPageBreak: 'avoid',
           margin: { left: margin, right: margin },
           head: [
             [

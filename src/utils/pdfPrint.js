@@ -89,31 +89,73 @@ export function hidePriorityCellText(data, columnIndex = 2) {
   }
 }
 
-// Imprime un PDF généré (jsPDF) via le visionneur du navigateur,
-// au lieu d'une capture d'écran de la page.
-export function openPdfPrint(doc) {
+// Imprime un PDF généré (jsPDF) : chaque page est rendue en image puis
+// imprimée depuis une iframe HTML (pagination maîtrisée). Évite le bug des
+// navigateurs qui n'impriment que la 1ère page d'un PDF en iframe.
+export async function openPdfPrint(doc) {
   const blob = doc.output('blob')
-  const url = URL.createObjectURL(blob)
+  let html = ''
+  try {
+    const buf = await blob.arrayBuffer()
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise
+    let pageSize = ''
+    const imgs = []
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i)
+      const vp1 = page.getViewport({ scale: 1 })
+      if (!pageSize) pageSize = `${vp1.width.toFixed(2)}pt ${vp1.height.toFixed(2)}pt`
+      const scale = Math.min(3, 2400 / vp1.width)
+      const vp = page.getViewport({ scale })
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.floor(vp.width)
+      canvas.height = Math.floor(vp.height)
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise
+      imgs.push(canvas.toDataURL('image/jpeg', 0.93))
+    }
+    html =
+      '<!doctype html><html><head><meta charset="utf-8"><title>Print</title><style>' +
+      `@page { size: ${pageSize}; margin: 0; }` +
+      'html, body { margin: 0; padding: 0; background: #fff; }' +
+      'img { display: block; width: 100%; height: auto; break-after: page; page-break-after: always; }' +
+      'img:last-child { break-after: auto; page-break-after: auto; }' +
+      `</style></head><body>${imgs.map((src) => `<img src="${src}">`).join('')}</body></html>`
+  } catch {
+    html = ''
+  }
+
+  if (!html) {
+    // Repli : le PDF s'ouvre dans un nouvel onglet (impression depuis le lecteur)
+    const url = URL.createObjectURL(blob)
+    const win = window.open(url, '_blank')
+    if (!win) doc.save('document.pdf')
+    setTimeout(() => URL.revokeObjectURL(url), 120000)
+    return
+  }
+
   const iframe = document.createElement('iframe')
   iframe.style.position = 'fixed'
-  iframe.style.right = '0'
-  iframe.style.bottom = '0'
-  iframe.style.width = '0'
-  iframe.style.height = '0'
+  iframe.style.left = '-10000px'
+  iframe.style.top = '0'
+  iframe.style.width = '800px'
+  iframe.style.height = '600px'
   iframe.style.border = '0'
-  iframe.onload = () => {
+  let printed = false
+  const doPrint = () => {
+    if (printed) return
+    printed = true
     try {
       iframe.contentWindow.focus()
       iframe.contentWindow.print()
     } catch {
-      window.open(url, '_blank')
-      setTimeout(() => URL.revokeObjectURL(url), 60000)
+      // silencieux
     }
+    setTimeout(() => {
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe)
+    }, 120000)
   }
-  iframe.src = url
+  iframe.onload = doPrint
+  iframe.srcdoc = html
   document.body.appendChild(iframe)
-  setTimeout(() => {
-    if (iframe.parentNode) iframe.parentNode.removeChild(iframe)
-    URL.revokeObjectURL(url)
-  }, 120000)
+  // Filet de sécurité si l'événement load ne se déclenche pas
+  setTimeout(doPrint, 15000)
 }
