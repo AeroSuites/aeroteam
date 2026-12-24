@@ -98,12 +98,16 @@ export async function openPdfPrint(doc) {
   try {
     const buf = await blob.arrayBuffer()
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise
-    let pageSize = ''
+    let pageW = 0
+    let pageH = 0
     const imgs = []
     for (let i = 1; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i)
       const vp1 = page.getViewport({ scale: 1 })
-      if (!pageSize) pageSize = `${vp1.width.toFixed(2)}pt ${vp1.height.toFixed(2)}pt`
+      if (!pageW) {
+        pageW = vp1.width
+        pageH = vp1.height
+      }
       const scale = Math.min(3, 2400 / vp1.width)
       const vp = page.getViewport({ scale })
       const canvas = document.createElement('canvas')
@@ -112,13 +116,22 @@ export async function openPdfPrint(doc) {
       await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise
       imgs.push(canvas.toDataURL('image/jpeg', 0.93))
     }
+    const wPt = `${pageW.toFixed(2)}pt`
+    const hPt = `${pageH.toFixed(2)}pt`
+    // Une « page » = un bloc de la taille exacte de la page PDF (légèrement
+    // réduit en hauteur pour absorber les arrondis) avec l'image dedans :
+    // pas de débordement, donc aucune page blanche intercalée.
     html =
       '<!doctype html><html><head><meta charset="utf-8"><title>Print</title><style>' +
-      `@page { size: ${pageSize}; margin: 0; }` +
+      `@page { size: ${wPt} ${hPt}; margin: 0; }` +
       'html, body { margin: 0; padding: 0; background: #fff; }' +
-      'img { display: block; width: 100%; height: auto; break-after: page; page-break-after: always; }' +
-      'img:last-child { break-after: auto; page-break-after: auto; }' +
-      `</style></head><body>${imgs.map((src) => `<img src="${src}">`).join('')}</body></html>`
+      `.page { width: ${wPt}; height: calc(${hPt} - 0.4pt); overflow: hidden;` +
+      ' break-after: page; page-break-after: always; }' +
+      '.page:last-child { break-after: auto; page-break-after: auto; }' +
+      '.page img { display: block; width: 100%; height: 100%; object-fit: contain; }' +
+      `</style></head><body>${imgs
+        .map((src) => `<div class="page"><img src="${src}"></div>`)
+        .join('')}</body></html>`
   } catch {
     html = ''
   }
