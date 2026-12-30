@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
 import * as profileStore from '../lib/profileStore'
 import { supabase } from '../lib/supabase'
@@ -95,6 +95,7 @@ export default function Consignes() {
   const [expanded, setExpanded] = useState([])
 
   const [currentWeekNum, setCurrentWeekNum] = useState(currentWeekNumNow)
+  const autoWeekRef = useRef('')
 
   useEffect(() => {
     const update = () => setCurrentWeekNum(currentWeekNumNow())
@@ -309,6 +310,37 @@ export default function Consignes() {
     const timer = setInterval(() => loadFolders(true), 15000)
     return () => clearInterval(timer)
   }, [loadFolders])
+
+  // Création automatique du dossier de la semaine en cours (ex. « SEMAINE 52 »)
+  // s'il n'existe pas encore — évite de le créer à la main chaque semaine.
+  useEffect(() => {
+    if (!folders || currentWeekNum <= 0) return
+    const key = String(currentWeekNum)
+    const hasWeek = folders.some(
+      (f) => !f.parent_id && parseWeekNumber(f.name) === currentWeekNum
+    )
+    if (hasWeek) {
+      autoWeekRef.current = key
+      return
+    }
+    if (autoWeekRef.current === key) return
+    autoWeekRef.current = key
+    ;(async () => {
+      try {
+        const weekCount = folders.filter((f) => !f.parent_id).length
+        const couleur = PALETTE[weekCount % PALETTE.length] || PALETTE[0]
+        await profileStore.addFolder(
+          null,
+          `SEMAINE ${currentWeekNum}`,
+          couleur,
+          activeProfile?.name || ''
+        )
+      } catch {
+        autoWeekRef.current = ''
+      }
+      await loadFolders(false)
+    })()
+  }, [folders, currentWeekNum, activeProfile, loadFolders])
 
   const loadMessages = useCallback(async (dossierId) => {
     try {
